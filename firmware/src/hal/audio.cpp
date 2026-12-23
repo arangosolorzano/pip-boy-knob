@@ -1,0 +1,171 @@
+#include "audio.h"
+
+#include <Arduino.h>
+#include <driver/i2s_pdm.h>
+#include <driver/i2s_std.h>
+#include <esp_heap_caps.h>
+
+#include <atomic>
+
+#include "audio_dsp.h"
+#include "pins.h"
+
+namespace {
+
+constexpr int kOutRate = 48000;
+constexpr int kMicRate = 16000;
+constexpr int kUpsample = kOutRate / kMicRate;
+constexpr int kRecordFrames = kMicRate * 3;
+constexpr int kMicSettleFrames = kMicRate / 3;  // the PDM microphone takes time to settle
+// The DAC outputs 2.1 V at full scale, too much for headphones: levels stay far below.
+// 500 and 1600 sounded clear but quiet on headphones: now x4.
+constexpr int kBeepAmplitude = 2000;   // ~6 % of full scale
+constexpr int kPlaybackPeak = 6400;    // ~20 %
+constexpr int kMaxMicGain = 16;
+
+enum Job : uint32_t { JOB_BEEPS = 1, JOB_MIC = 2 };
+
+TaskHandle_t g_task = nullptr;
+std::atomic<AudioState> g_state{AudioState::Idle};
+i2s_chan_handle_t g_tx = nullptr;
+
+bool open_output() {
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);  // PDM only exists on I2S0
+    chan.auto_clear = true;  // silence when no data arrives
+    if (i2s_new_channel(&chan, &g_tx, nullptr) != ESP_OK) return false;
+    i2s_std_config_t cfg = {};
+    cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(kOutRate);
+    cfg.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+    cfg.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+    cfg.gpio_cfg.bclk = static_cast<gpio_num_t>(pins::I2S_BCK);
+    cfg.gpio_cfg.ws = static_cast<gpio_num_t>(pins::I2S_WS);
+    cfg.gpio_cfg.dout = static_cast<gpio_num_t>(pins::I2S_DOUT);
+    cfg.gpio_cfg.din = I2S_GPIO_UNUSED;
+    if (i2s_channel_init_std_mode(g_tx, &cfg) == ESP_OK && i2s_channel_enable(g_tx) == ESP_OK) return true;
+    i2s_del_channel(g_tx);
+    g_tx = nullptr;
+    return false;
+}
+
+void close_output() {
+    i2s_channel_disable(g_tx);
+    i2s_del_channel(g_tx);
+    g_tx = nullptr;
+    pinMode(pins::I2S_SWITCH, INPUT);  // as at boot
+}
+
+// Writes n stereo frames; sample(i) gives sample i.
+template <typename Fn>
+void play(int n, Fn sample) {
+    static int16_t buf[256 * 2];
+    for (int i = 0; i < n;) {
+        int k = 0;
+        for (; k < 256 && i < n; ++k, ++i) buf[k * 2] = buf[k * 2 + 1] = sample(i);
+        size_t written = 0;
+        i2s_channel_write(g_tx, buf, k * 4, &written, 1000);
+    }
+}
+
+void silence(int ms) {
+    play(kOutRate / 1000 * ms, [](int) { return static_cast<int16_t>(0); });
+}
+
+// On this board the S3 plays with the selector at either level; low is used, as at boot.
+void select_dac() {
+    pinMode(pins::I2S_SWITCH, OUTPUT);
+    digitalWrite(pins::I2S_SWITCH, LOW);
+    silence(500);  // the DAC locks back onto the clock in silence
+}
+
+void beep() {
+    const int n = kOutRate / 4;
+    play(n, [n](int i) { return tone_sample(i, n, kOutRate, 880, kBeepAmplitude); });
+    silence(200);
+}
+
+bool run_beeps() {
+    if (!open_output()) return false;
+    g_state = AudioState::Beeping;
+    select_dac();
+    beep();
+    beep();
+    silence(200);
+    close_output();
+    return true;
+}
+
+bool record(int16_t* pcm) {
+    i2s_chan_handle_t rx = nullptr;
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    if (i2s_new_channel(&chan, nullptr, &rx) != ESP_OK) return false;
+    i2s_pdm_rx_config_t cfg = {};
+    cfg.clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(kMicRate);
+    // Both channels: the microphone only talks on one, so there is no need to know which.
+    cfg.slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+    cfg.gpio_cfg.clk = static_cast<gpio_num_t>(pins::MIC_CLK);
+    cfg.gpio_cfg.din = static_cast<gpio_num_t>(pins::MIC_DATA);
+    bool ok = i2s_channel_init_pdm_rx_mode(rx, &cfg) == ESP_OK && i2s_channel_enable(rx) == ESP_OK;
+    if (ok) {
+        size_t got = 0;
+        ok = i2s_channel_read(rx, pcm, kMicSettleFrames * 4, &got, 2000) == ESP_OK;  // discarded
+        g_state = AudioState::Recording;
+        ok = ok && i2s_channel_read(rx, pcm, kRecordFrames * 4, &got, 5000) == ESP_OK && got == kRecordFrames * 4;
+        i2s_channel_disable(rx);
+    }
+    i2s_del_channel(rx);
+    return ok;
+}
+
+bool run_mic() {
+    auto* pcm = static_cast<int16_t*>(heap_caps_malloc(kRecordFrames * 4, MALLOC_CAP_SPIRAM));
+    if (!pcm) return false;
+    bool ok = record(pcm);
+    if (ok) {
+        const AudioLevel l = audio_level(pcm, kRecordFrames, 2, 0);
+        const AudioLevel r = audio_level(pcm, kRecordFrames, 2, 1);
+        Serial.printf("[audio] mic L mean=%d peak=%d rms=%d | R mean=%d peak=%d rms=%d\n", l.mean, l.peak, l.rms,
+                      r.mean, r.peak, r.rms);
+        const int ch = r.rms > l.rms ? 1 : 0;
+        const AudioLevel& best = ch ? r : l;
+        const int gain = gain_q8(best.peak, kPlaybackPeak, kMaxMicGain);
+        ok = open_output();
+        if (ok) {
+            g_state = AudioState::Playing;
+            select_dac();
+            play(kRecordFrames * kUpsample, [&](int i) {
+                const int a = i / kUpsample;
+                const int b = a + 1 < kRecordFrames ? a + 1 : a;
+                const int f = i % kUpsample;
+                const int v = (pcm[a * 2 + ch] * (kUpsample - f) + pcm[b * 2 + ch] * f) / kUpsample;
+                return apply_gain(v - best.mean, gain);
+            });
+            silence(200);
+            close_output();
+        }
+    }
+    heap_caps_free(pcm);
+    return ok;
+}
+
+void audio_task(void*) {
+    for (;;) {
+        uint32_t jobs = 0;
+        xTaskNotifyWait(0, UINT32_MAX, &jobs, portMAX_DELAY);
+        bool ok = true;
+        if (jobs & JOB_BEEPS) ok = run_beeps();
+        if (jobs & JOB_MIC) ok = run_mic() && ok;
+        g_state = ok ? AudioState::Idle : AudioState::Failed;
+        Serial.printf("[audio] test %s\n", ok ? "done" : "FAILED");
+    }
+}
+
+void request(Job job) {
+    if (g_task && (g_state == AudioState::Idle || g_state == AudioState::Failed)) xTaskNotify(g_task, job, eSetBits);
+}
+
+}  // namespace
+
+bool audio_begin() { return xTaskCreatePinnedToCore(audio_task, "audio", 4096, nullptr, 3, &g_task, 0) == pdPASS; }
+void audio_test_beeps() { request(JOB_BEEPS); }
+void audio_test_mic() { request(JOB_MIC); }
+AudioState audio_state() { return g_state; }

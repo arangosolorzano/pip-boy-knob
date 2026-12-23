@@ -1,0 +1,70 @@
+#pragma once
+#include <string>
+
+// Interface language: English by default. Texts coming from the phone are not translated.
+enum class Lang { En, Es, Count };
+
+// X(id, English, Spanish). ASCII and Latin-1 only: that is what the fonts have.
+#define I18N_TEXTS(X) \
+    /* Tabs and subtabs */ \
+    X(TabStat, "STAT", "ESTADO") X(TabMap, "MAP", "MAPA") \
+    X(TabRadio, "RADIO", "RADIO") X(Sys, "SYSTEM", "SISTEMA") \
+    X(Nav, "NAV", "RUTA") X(Stations, "STATIONS", "EMISORAS") X(Phone, "PHONE", "MÓVIL") \
+    X(TabHealth, "HEALTH", "SALUD") X(TabWeather, "WEATHER", "CLIMA") X(TabAlerts, "ALERTS", "AVISOS") \
+    X(Today, "TODAY", "HOY") X(Week, "WEEK", "SEMANA") X(Now, "NOW", "AHORA") X(Forecast, "FORECAST", "PREVISIÓN") \
+    X(Reminders, "REMINDERS", "RECORDATORIOS") X(History, "HISTORY", "HISTORIAL") \
+    X(NoReminders, "NO REMINDERS", "NADA PENDIENTE") X(NoAlerts, "NO ALERTS", "SIN AVISOS") \
+    /* HEALTH */ \
+    X(Water, "WATER", "AGUA") X(Coffee, "COFFEE", "CAFÉ") X(Beer, "BEER", "CERVEZA") X(Steps, "STEPS", "PASOS") \
+    X(WeekTotal, "TOTAL %d", "TOTAL %d") X(WeekAverage, "%d.%d / DAY", "%d,%d / DÍA") \
+    X(PrevWeek, "PREVIOUS WEEK %d", "SEMANA ANTERIOR %d") X(NoClock, "NO TIME YET", "SIN HORA") \
+    X(NoClockHint, "Connect Wi-Fi or the phone first", "Conecta antes el Wi-Fi o el móvil") \
+    /* WEATHER. Lists separated by | (see tr_item) */ \
+    X(Weekdays, "SUN|MON|TUE|WED|THU|FRI|SAT", "DOM|LUN|MAR|MIÉ|JUE|VIE|SÁB") \
+    X(WeekLetters, "S|M|T|W|T|F|S", "D|L|M|X|J|V|S") \
+    X(Months, "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC", "ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC") \
+    X(Conditions, "PARTLY CLOUDY|SUNNY|SNOW|RAIN|CLOUDY|STORM|WINDY|FOG", \
+      "INTERVALOS|SOLEADO|NIEVE|LLUVIA|NUBLADO|TORMENTA|VIENTO|NIEBLA") \
+    X(NoWeather, "NO WEATHER DATA", "SIN DATOS") X(KnobVolume, "KNOB = VOLUME", "PERILLA = VOLUMEN") \
+    /* PC mode */ \
+    X(PcFound, "COMPUTER DETECTED", "EQUIPO DETECTADO") X(MobileMode, "MOBILE MODE", "MODO MÓVIL") \
+    X(PcMode, "PC MODE", "MODO PC") X(Waiting, "Waiting for the PC", "Esperando al PC") \
+    X(Mute, "MUTE", "SILENCIO") X(Exit, "EXIT", "SALIR") \
+    /* STAT > SYSTEM */ \
+    X(SysDisplay, "DISPLAY", "PANTALLA") X(SysKnob, "KNOB", "PERILLA") X(SysHaptics, "VIBRATION", "VIBRACIÓN") \
+    X(SysSd, "SD CARD", "TARJETA SD") X(SysWifi, "WI-FI", "WI-FI") X(SysBluetooth, "BLUETOOTH", "BLUETOOTH") \
+    X(SysMic, "MICROPHONE", "MICRÓFONO") X(SysAudio, "AUDIO", "AUDIO") X(SysLights, "RGB LIGHTS", "LUCES RGB") \
+    X(SysAida, "AIDA64 (PC)", "AIDA64 (PC)") X(Pending, "SOON", "PEND.") \
+    /* RADIO */ \
+    X(WastelandWave, "BARREN WAVE", "ONDA YERMA") X(WorkshopRadio, "WORKSHOP RADIO", "RADIO TALLER") \
+    X(Signal101, "SIGNAL 101", "SEÑAL 101") \
+    /* Quick panel */ \
+    X(Settings, "SETTINGS", "AJUSTES") X(Brightness, "BRIGHTNESS", "BRILLO") X(Crt, "CRT", "CRT") \
+    X(ThemeName, "THEME", "TEMA") X(Lights, "LIGHTS", "LUCES") X(Language, "LANGUAGE", "IDIOMA") \
+    X(LanguageName, "ENGLISH", "ESPAÑOL") X(Green, "GREEN", "VERDE") X(Amber, "AMBER", "ÁMBAR") \
+    X(LightsOff, "OFF", "NO") X(LightsSolid, "SOLID", "FIJAS") X(LightsPulse, "PULSE", "PULSO") \
+    X(LightsSweep, "SWEEP", "BARRIDO") X(HoldBack, "HOLD = BACK", "MANTÉN = VOLVER") \
+    /* Status and notices */ \
+    X(NoSd, "NO SD", "SIN SD") X(Connected, "Connected", "Conectado") X(Disconnected, "Disconnected", "Desconectado") \
+    X(PairCode, "CODE %06u", "CLAVE %06u") X(PairHint, "Type it on your phone", "Escríbela en el móvil") \
+    X(Call, "CALL", "LLAMADA") X(TwoBeeps, "Two beeps", "Dos pitidos") X(Recording, "RECORDING", "GRABANDO") \
+    X(SpeakNow, "Speak now: 3 seconds", "Habla ahora: 3 segundos") X(Listen, "LISTEN", "ESCUCHA") \
+    X(YourVoice, "Your voice in the headphones", "Tu voz en los auriculares") X(Failure, "ERROR", "ERROR") \
+    X(SoundFailed, "The sound test failed", "La prueba de sonido falló") \
+    /* Phone views */ \
+    X(NoRoute, "NO ROUTE", "SIN RUTA") \
+    X(StartRoute, "Start a route in Google Maps on your phone", "Inicia una ruta en Google Maps en el móvil") \
+    X(NoMusic, "NO MUSIC", "SIN MÚSICA") X(Playing, "PLAYING", "SONANDO") X(Paused, "PAUSED", "EN PAUSA")
+
+enum class Txt {
+#define X(id, en, es) id,
+    I18N_TEXTS(X)
+#undef X
+    Count
+};
+
+Lang language();
+void set_language(Lang l);  // only changes tr(); to repaint the interface: shell_set_language()
+Lang parse_language(const std::string& code);  // LANGUAGE in settings.txt; anything unknown is English
+const char* tr(Txt id);  // a literal: the pointer is always valid
+std::string tr_item(Txt list, int index);  // item of a |-separated list; "" if it does not exist

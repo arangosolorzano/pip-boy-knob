@@ -1,0 +1,11 @@
+# POSIX time zone, e.g. EST5EDT,M3.2.0,M11.1.0 (New York), COT5 (Colombia) or CET-1CEST,M3.5.0,M10.5.0/3 (Spain).
+# Without it the knob does not show the time.
+TIMEZONE=
+# Initial values: what is changed in SETTINGS on the knob itself overrides THEME, BRIGHTNESS and LANGUAGE.
+THEME=green            # green | amber
+BRIGHTNESS=70
+LANGUAGE=en            # en | es
+NTP_SERVER=pool.ntp.org
+# Optional manual location (not used yet)
+LAT=
+LON=

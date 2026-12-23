@@ -1,0 +1,13 @@
+# Pip-Boy Knob - Wi-Fi networks (UTF-8). One [network] block per network.
+# Tried in PRIORITY order (highest first). 2.4 GHz only.
+DELETE_AFTER_IMPORT=0
+
+[network]
+SSID=
+PASSWORD=
+PRIORITY=10
+
+[network]
+SSID=
+PASSWORD=
+PRIORITY=5

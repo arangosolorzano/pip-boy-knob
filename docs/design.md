@@ -1,0 +1,72 @@
+# Design and roadmap
+
+## Goal
+
+A Pip-Boy style companion that works on the desk next to a PC and in a pocket next to an Android phone.
+
+## Hardware limits that shaped the design
+
+- 8 MB of PSRAM is plenty, but internal RAM is scarce. Wi-Fi, Bluetooth and the display buffers leave about 57 KB free.
+- The ESP32-S3 has Bluetooth LE only. Bluetooth audio needs the second chip, a classic ESP32.
+- There is no GPS and no speaker, only a headphone jack.
+
+## Architecture
+
+| Folder | Contents |
+|---|---|
+| `firmware/lib/core` | Pure logic with no hardware dependencies. Unit tested on the PC. |
+| `firmware/src/hal` | Drivers: display, touch, knob, haptics, storage, power, LEDs, audio, USB |
+| `firmware/src/net` | Wi-Fi and time |
+| `firmware/src/phone` | Bluetooth link with the phone |
+| `firmware/src/ui` | LVGL interface: shell, one view per tab, theme, fonts |
+| `firmware/test` | Unity tests, one folder per topic |
+| `firmware/tools` | Setup wizard, remote control, screenshots, icon generator |
+
+LVGL runs in one task on core 1 and is the only code that touches the interface. The Wi-Fi and audio tasks run on core 0. Other tasks leave their data in a protected copy, and the interface picks it up.
+
+CRT scanlines are applied while sending each block to the panel, so they need no extra layer.
+
+## Interaction
+
+| Input | Action |
+|---|---|
+| Turn the knob | Move the selection, change the subtab or adjust a value |
+| Tap the top arc | Switch the knob between list and subtab |
+| Swipe left or right | Change tab |
+| Swipe up from the bottom | Settings panel |
+| Long press | Back |
+
+## Phone link
+
+It uses the Chronos app and the ChronosESP32 library.
+
+- The library accepts any device, so a guard sits in front of it. Nothing from the phone is accepted until it has paired with the 6-digit code on the knob's screen.
+- Working: notifications, calls, music, volume, Google Maps directions, weather, time.
+- Not available: step count, and the list of pending reminders. Reminders only arrive when they go off.
+- An own Android app should replace it. It would also provide phone GPS, voice input and internet access through the phone.
+
+## AI terminal
+
+Planned, not started.
+
+- `POST {AI_BASE_URL}/v1/chat/completions` with `stream: true`, on a core 0 task. Any OpenAI-compatible server should do, such as llama.cpp or Ollama.
+- Parser in `lib/core`, written test first: lines split between chunks, `[DONE]`, comments, UTF-8, a stream that ends early, and reasoning text (`reasoning_content` and `<think>` blocks) left out.
+- Timeouts: 5 s to connect and 20 s without tokens. On failure it shows an error and the interface stays fluid.
+- Settings come from `secrets.txt` on the SD card.
+
+## Roadmap
+
+| Stage | Status |
+|---|---|
+| Display, touch, knob, SD card, battery, lights, sound | Done |
+| Shell, themes, languages | Done |
+| Wi-Fi and clock | Done |
+| Phone link through Chronos | Working; reminders to be checked |
+| HEALTH, WEATHER, ALERTS | Done; steps pending |
+| PC mode over USB | Written, switched off until a memory problem is fixed |
+| PC mode over Bluetooth | Planned |
+| AI terminal | Planned |
+| PC statistics screen (AIDA64) | Planned |
+| Music from the SD card and internet radio | Planned; the stations shown now are samples |
+| Own Android app | Planned |
+| Bluetooth audio on the second chip | Planned |

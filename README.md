@@ -1,0 +1,133 @@
+<div align="center">
+
+# Pip-Boy Knob
+
+**A retro-futuristic companion for your desk and pocket, running on a 1.8" round touch screen with a rotary knob.**
+
+![ESP32-S3](https://img.shields.io/badge/ESP32--S3-240%20MHz-ff9f1c?style=flat-square&labelColor=1f1002)
+![LVGL](https://img.shields.io/badge/LVGL-9.6-ff9f1c?style=flat-square&labelColor=1f1002)
+![Arduino](https://img.shields.io/badge/Arduino--ESP32-3.3-ff9f1c?style=flat-square&labelColor=1f1002)
+![PlatformIO](https://img.shields.io/badge/PlatformIO-pioarduino-ff9f1c?style=flat-square&labelColor=1f1002)
+
+<img src="docs/images/hero.png" alt="Three knob screens: weather clock, health counters and system status" width="860">
+
+</div>
+
+Custom firmware for the [Waveshare ESP32-S3-Knob-Touch-LCD-1.8](https://www.waveshare.com/wiki/ESP32-S3-Knob-Touch-LCD-1.8). It connects to an Android phone over Bluetooth and shows notifications, music, directions and weather on a CRT-style screen. Every click of the knob gives a short vibration.
+
+> **Status:** work in progress, tested on a single board. See [what works](#features) and the [roadmap](docs/design.md#roadmap).
+
+## Screens
+
+All images are real screenshots taken from the device over USB.
+
+<img src="docs/images/screens.png" alt="Grid of knob screens" width="860">
+
+## Features
+
+| Tab | What it does |
+|---|---|
+| **STAT** | Status of every part of the board; tap to test the microphone and sound |
+| **HEALTH** | Water, coffee and beer counters, with a chart of the last 7 days |
+| **WEATHER** | Large clock, today's weather and forecast |
+| **ALERTS** | Reminders you can tick off, and a history of phone notifications |
+| **MAP** | Turn-by-turn directions from Google Maps on the phone |
+| **RADIO** | Phone music: title, previous, play/pause, next, and volume with the knob |
+
+It also has:
+
+- Green and amber themes, with adjustable brightness and scanlines.
+- An RGB side strip that follows the theme: solid, pulse or sweep.
+- English and Spanish interface, English by default.
+- Bluetooth pairing protected by a 6-digit code shown on the knob.
+- Wi-Fi setup over the USB cable or from the SD card, and automatic time.
+
+**Not working yet:** PC mode (volume and media keys over USB) is written but switched off, step counting has no data source, and the radio stations are samples. MAP needs the phone, because the board has no GPS.
+
+## Controls
+
+| Gesture | Action |
+|---|---|
+| Turn the knob | Move the selection or change a value |
+| Swipe left or right | Change tab |
+| Tap the top arc | Switch the knob between list and subtab |
+| Swipe up from the bottom edge | Settings |
+| Long press | Back |
+
+## Hardware
+
+- ESP32-S3R8: two cores at 240 MHz, 8 MB PSRAM, 16 MB flash, Wi-Fi and Bluetooth LE
+- 360×360 round LCD (ST77916) with capacitive touch (CST816)
+- Rotary knob, vibration motor (DRV2605), microphone, 3.5 mm headphone output
+- microSD slot, LiPo battery connector, RGB LED strip
+
+> [!IMPORTANT]
+> The board used here does not match the published V1/V2 schematics. Its pinout was recovered from the factory firmware. Yours may be a different revision, so check the [hardware notes](docs/hardware-notes.md) first.
+
+## Build
+
+You need [PlatformIO](https://platformio.org/install) and a USB-C data cable. The connector works in both orientations, but only one of them reaches the ESP32-S3. If no port appears, flip the cable.
+
+**1. Back up the factory firmware.** Do this first: it is the only way back.
+
+```sh
+esptool --port COM8 read-flash 0 0x1000000 factory-backup.bin
+```
+
+**2. Build and upload.** Replace `COM8` with your port.
+
+```sh
+cd firmware
+pio run -e knob -t upload --upload-port COM8
+```
+
+On Windows, upload from PowerShell and set `$env:PYTHONIOENCODING="utf-8"` first.
+
+**3. Set up Wi-Fi and time** over the same cable. The wizard asks for the password without showing it, and needs an SD card in the knob. It uses the `pyserial` package.
+
+```sh
+python tools/setup_knob.py
+```
+
+You can also copy the files in [docs/templates](docs/templates) to `/pipboy/config/` on the SD card and fill them in. Only 2.4 GHz networks work.
+
+**4. Connect the phone.** Install the [Chronos](https://chronos.ke/) app on Android, look for `PIPBOY-KNOB` and type the code shown on the knob.
+
+### Tests
+
+The logic that does not depend on hardware is tested on the PC. This needs a C++ compiler such as GCC.
+
+```sh
+cd firmware
+pio test -e native
+```
+
+Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to avoid full rebuilds.
+
+## Privacy
+
+- Phone data is only accepted after pairing with the code.
+- Notification texts never go to the serial log. The history lives in memory and is lost on power-off; only reminders are stored.
+- After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
+
+## Project layout
+
+```
+firmware/lib/core   logic without hardware, unit tested
+firmware/src/hal    drivers for the board
+firmware/src/net    Wi-Fi and time
+firmware/src/phone  Bluetooth link with the phone
+firmware/src/ui     interface, themes and fonts
+firmware/tools      setup wizard, remote control, screenshots
+docs                design, hardware notes, configuration templates
+```
+
+[HANDOVER.md](HANDOVER.md) has the current state and the next steps.
+
+## Credits and legal
+
+- [LVGL](https://lvgl.io/), [ESP32_Display_Panel](https://github.com/esp-arduino-libs/ESP32_Display_Panel), [ChronosESP32](https://github.com/fbiego/chronos-esp32) and [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino).
+- Roboto Mono and Roboto Condensed under the SIL Open Font License 1.1, included in [firmware/src/ui/fonts](firmware/src/ui/fonts).
+- The screen's initialisation sequence comes from the manufacturer's demo.
+
+This is a non-commercial fan project, not affiliated with or endorsed by Bethesda Softworks or ZeniMax Media. Pip-Boy, Vault-Tec and Fallout are their trademarks. It contains no artwork, sounds or other assets from the games.

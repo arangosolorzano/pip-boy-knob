@@ -1,0 +1,85 @@
+#include "debug_remote.h"
+
+#include <Arduino.h>
+#include <lvgl.h>
+
+#include <atomic>
+
+#include "config_files.h"
+#include "hal/audio.h"
+#include "hal/leds.h"
+#include "hal/storage.h"
+#include "net/wifi_manager.h"
+#include "ui/shell.h"
+
+namespace {
+
+std::atomic<bool> g_busy{false};
+
+void send_snapshot() {
+    lv_draw_buf_t* snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+    if (!snap) {
+        Serial.println("[remote] snapshot FAILED");
+        return;
+    }
+    g_busy = true;
+    delay(20);  // let another task finish the line it is writing
+    const size_t row_bytes = snap->header.w * 2;
+    Serial.printf("\nSNAP %u %u\n", (unsigned)snap->header.w, (unsigned)snap->header.h);
+    for (uint32_t y = 0; y < snap->header.h; ++y) {
+        const uint8_t* p = snap->data + y * snap->header.stride;
+        size_t sent = 0;
+        for (int tries = 0; sent < row_bytes && tries < 50; ++tries) sent += Serial.write(p + sent, row_bytes - sent);
+    }
+    Serial.flush();
+    g_busy = false;
+    lv_draw_buf_destroy(snap);
+}
+
+// "W<wifi|settings> <bytes>\n" followed by the contents. The contents are never written to Serial.
+void receive_config() {
+    Serial.setTimeout(1000);
+    const String header = Serial.readStringUntil('\n');
+    const int space = header.indexOf(' ');
+    const String kind = header.substring(0, space);
+    const size_t len = header.substring(space + 1).toInt();
+    const char* path = kind == "wifi" ? kWifiFile : (kind == "settings" ? kSettingsFile : nullptr);
+    static char buf[kConfigMaxBytes + 1];
+    const size_t got = path && space > 0 && len > 0 && len <= kConfigMaxBytes ? Serial.readBytes(buf, len) : 0;
+    bool ok = got > 0 && got == len;
+    buf[got] = 0;
+    if (ok) ok = storage_write_text(path, buf);
+    memset(buf, 0, sizeof(buf));
+    if (ok) wifi_reload();
+    Serial.printf("\n[remote] config %s\n", ok ? "OK" : "FAILED");
+}
+
+void poll_cb(lv_timer_t*) {
+    while (Serial.available()) {
+        switch (Serial.read()) {
+            case 'l': shell_on_gesture(Gesture::SwipeLeft, 250, 180); break;
+            case 'r': shell_on_gesture(Gesture::SwipeRight, 110, 180); break;
+            case 'u': shell_on_gesture(Gesture::SwipeUpFromBottom, 180, 340); break;
+            case 'd': shell_on_gesture(Gesture::SwipeDown, 180, 60); break;
+            case 'h': shell_on_gesture(Gesture::LongPress, 180, 310); break;
+            case 't': shell_on_gesture(Gesture::Tap, 180, 25); break;   // top arc
+            case 'c': shell_on_gesture(Gesture::Tap, 180, 259); break;  // list row, or LANGUAGE in the panel
+            case 'm': shell_on_gesture(Gesture::Tap, 180, 187); break;  // THEME in the panel
+            case 'g': shell_on_gesture(Gesture::Tap, 180, 223); break;  // LIGHTS in the panel
+            case 'x': leds_test_pattern(); break;
+            case 'a': audio_test_beeps(); break;
+            case 'v': audio_test_mic(); break;
+            case '+': shell_on_knob(1); break;
+            case '-': shell_on_knob(-1); break;
+            case 'n': shell_toast("NOTICE", "Test message: áéíóú ñ ¿? ¡!", 3000); break;
+            case 'p': send_snapshot(); break;
+            case 'W': receive_config(); break;
+            default: break;
+        }
+    }
+}
+
+}  // namespace
+
+void debug_remote_begin() { lv_timer_create(poll_cb, 20, nullptr); }
+bool debug_remote_busy() { return g_busy; }

@@ -1,0 +1,6 @@
+referencias/
+JC3636K518CN_knob_EN/
+firmware/.pio/
+*.tgz
+.superpowers/
+__pycache__/
