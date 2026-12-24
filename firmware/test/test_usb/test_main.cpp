@@ -42,6 +42,13 @@ void test_skip_first() {  // leaving PC mode does not ask again
     TEST_ASSERT_FALSE(p.update(true, 5000));
 }
 
+void test_longer_wait() {  // Bluetooth: time to find out whether it is the phone
+    UsbPrompt p(false, 5000);
+    p.update(true, 0);
+    TEST_ASSERT_FALSE(p.update(true, 4900));
+    TEST_ASSERT_TRUE(p.update(true, 5000));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_asks_once_when_stable);
@@ -49,5 +56,6 @@ int main() {
     RUN_TEST(test_brief_contact_does_not_ask);
     RUN_TEST(test_asks_again_after_unplugging);
     RUN_TEST(test_skip_first);
+    RUN_TEST(test_longer_wait);
     return UNITY_END();
 }

@@ -38,6 +38,8 @@ struct Page {
 ShellNav g_nav(TAB_COUNT);
 int g_sys_subtab = 0;
 void (*g_sys_tap_cb)(SysRow) = nullptr;
+void (*g_status_tap_cb)() = nullptr;
+constexpr int kStatusTapY = 296;  // the central area ends above it
 Page g_pages[TAB_COUNT][kMaxSubtabs];
 
 lv_obj_t* g_screen = nullptr;
@@ -550,6 +552,7 @@ void shell_add_stations() {
 }
 
 void shell_set_sys_tap_cb(void (*cb)(SysRow)) { g_sys_tap_cb = cb; }
+void shell_set_status_tap_cb(void (*cb)()) { g_status_tap_cb = cb; }
 
 void shell_on_gesture(Gesture g, int x0, int y0) {
     if (g == Gesture::None) return;
@@ -557,6 +560,10 @@ void shell_on_gesture(Gesture g, int x0, int y0) {
     lv_obj_t* hit = lv_indev_search_obj(g_screen, &pt);
     if (g_modal) {
         if (g == Gesture::Tap && hit && g_modal_tap) g_modal_tap(hit);
+        return;
+    }
+    if (g == Gesture::Tap && y0 >= kStatusTapY && !g_nav.panel_open()) {
+        if (g_status_tap_cb) g_status_tap_cb();
         return;
     }
     const bool on_control = hit && lv_obj_check_type(hit, &lv_slider_class);

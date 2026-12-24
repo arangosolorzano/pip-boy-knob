@@ -78,7 +78,6 @@ void poll_cb(lv_timer_t*) {
     const bool connected = chronos_connected();
     if (connected != was_connected) {
         was_connected = connected;
-        shell_set_sys(SYS_BLUETOOTH, connected ? "OK" : "NO");
         shell_toast(tr(Txt::Phone), tr(connected ? Txt::Connected : Txt::Disconnected), 2500);
     }
     static bool code_shown = false;
@@ -167,6 +166,5 @@ void phone_view_begin() {
 
     show_nav(PhoneNav());
     show_music(PhoneMusic());
-    shell_set_sys(SYS_BLUETOOTH, "NO");
     lv_timer_create(poll_cb, 100, nullptr);
 }

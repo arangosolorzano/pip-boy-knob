@@ -46,16 +46,19 @@ void update_status(lv_timer_t*) {
         mv = power_battery_mv();
     }
     const bool external = power_on_usb() || usb_pc_ready() || battery_on_external_power(mv);
-    const std::string left = status_left(external, battery_percent(mv), chronos_connected());
+    const bool phone = chronos_connected(), pc = ble_pc_connected();
+    const std::string left = status_left(external, battery_percent(mv), phone || pc);
     chronos_set_battery(battery_percent(mv), external);
     shell_set_status(left.c_str(), status_right(storage_ok(), wifi_connected(), wifi_rssi(), clock_text()).c_str());
     shell_set_sys(SYS_SD, storage_ok() ? "OK" : "NO");
     shell_set_sys(SYS_WIFI, wifi_connected() ? "OK" : "NO");
+    shell_set_sys(SYS_BLUETOOTH, bluetooth_summary(phone, pc).c_str());
 }
 
 void on_sys_tap(SysRow row) {
     if (row == SYS_AUDIO) audio_test_beeps();
     if (row == SYS_MIC) audio_test_mic();
+    if (row == SYS_BLUETOOTH) pc_view_ask();
 }
 
 // Shows each step of the sound tests on screen.
@@ -101,10 +104,11 @@ void setup() {
     alerts_view_begin();
     phone_view_begin();
     shell_add_stations();
-    if (PIPBOY_PC_MODE) pc_view_begin();
+    pc_view_begin();
     chronos_begin("PIPBOY-KNOB");
     if (!audio_begin()) Serial.println("PIPBOY audio task FAILED");
     shell_set_sys_tap_cb(on_sys_tap);
+    shell_set_status_tap_cb(pc_view_ask);
     lv_timer_create(show_audio_state, 100, nullptr);
     debug_remote_begin();
     display_start_ui_task();

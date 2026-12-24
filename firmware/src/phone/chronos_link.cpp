@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <ChronosESP32.h>
+#include <NimBLEHIDDevice.h>
+#include <Preferences.h>
 #include <esp_random.h>
 
 #include <algorithm>
@@ -9,6 +11,7 @@
 #include <deque>
 #include <mutex>
 
+#include "peer_roles.h"
 #include "phone_text.h"
 
 namespace {
@@ -27,6 +30,8 @@ PhoneWeather g_weather;
 bool g_music_new = false, g_nav_new = false, g_weather_new = false;
 std::atomic<MediaKey> g_key{MediaKey::None};
 std::atomic<int> g_volume{0};
+std::atomic<PcKey> g_pc_key{PcKey::None};
+std::atomic<int> g_pc_volume{0};
 uint32_t g_code = kNoPairCode;
 bool g_code_new = false;
 
@@ -121,11 +126,19 @@ void show_code(uint32_t code) {
     g_code_new = true;
 }
 
+// Media remote (HID over GATT) with one report: a 16-bit code of the Consumer page.
+uint8_t kHidReportMap[] = {0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x01, 0x15, 0x00, 0x26, 0xFF, 0x03, 0x19,
+                           0x00, 0x2A, 0xFF, 0x03, 0x75, 0x10, 0x95, 0x01, 0x81, 0x00, 0xC0};
+
 // The library accepts anyone. This filter sits in front: it does not pass on the connection, the subscription or
-// any data until the phone is paired with the code.
+// any data until the phone is paired with the code. It also keeps a PC apart from the phone (see peer_roles.h).
 class Guard : public NimBLEServerCallbacks, public NimBLECharacteristicCallbacks {
 public:
     void install() {
+        Preferences prefs;
+        prefs.begin("phone", true);
+        known_phone_ = prefs.getString("id", "").c_str();
+        prefs.end();
         server_ = NimBLEDevice::getServer();
         NimBLEService* service = server_->getServiceByUUID(CS_SERVICE_UUID);
         NimBLECharacteristic* rx = service->getCharacteristic(CS_CHARACTERISTIC_UUID_RX);
@@ -133,26 +146,65 @@ public:
         rx->setCallbacks(this);
         tx_->setCallbacks(this);
         server_->setCallbacks(this, false);
-        // In case someone connected before the filter was in place.
-        for (uint16_t handle : server_->getPeerDevices()) server_->disconnect(handle);
+        // Services can only be added with nobody connected: someone may have got in before the filter was in place.
+        NimBLEDevice::stopAdvertising();
+        for (int i = 0; i < 100 && server_->getConnectedCount(); ++i) {
+            for (uint16_t handle : server_->getPeerDevices()) server_->disconnect(handle);
+            vTaskDelay(pdMS_TO_TICKS(20));
+            NimBLEDevice::stopAdvertising();
+        }
+        add_hid();
     }
 
     // Kicks out whoever does not pair in time: they hold the connection and keep the real phone out.
     void check_timeout() {
-        const uint16_t pending = pending_;
-        if (pending != kNone && millis() - since_ms_ > kPairMs) server_->disconnect(pending);
+        std::unique_lock<std::mutex> lock(mutex_);
+        const uint16_t late = roles_.expired(millis());
+        lock.unlock();
+        if (late != PeerRoles::kNone) server_->disconnect(late);
+    }
+
+    // Visible while the phone or the PC is missing, but not during a pairing: two codes would get mixed up.
+    void keep_advertising() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        const bool wanted = roles_.count() < 2 && !roles_.pairing();
+        lock.unlock();
+        if (wanted && !NimBLEDevice::getAdvertising()->isAdvertising()) NimBLEDevice::startAdvertising();
+    }
+
+    // The flash is written from our task: the NimBLE one has a small stack.
+    void save_known_phone() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (!save_phone_) return;
+        save_phone_ = false;
+        const std::string id = known_phone_;
+        lock.unlock();
+        Preferences prefs;
+        prefs.begin("phone", false);
+        prefs.putString("id", id.c_str());
+        prefs.end();
     }
 
     // Like musicControl(), but without its 200 ms wait: turning the knob would make the volume lag.
     void send_control(Control c) {
         const uint8_t cmd[] = {0xAB, 0x00, 0x04, 0xFF, static_cast<uint8_t>(c >> 8), 0x80, static_cast<uint8_t>(c)};
-        tx_->notify(cmd, sizeof(cmd));
+        tx_->notify(cmd, sizeof(cmd), phone_);
+    }
+
+    void set_battery(int percent) { hid_->setBatteryLevel(static_cast<uint8_t>(percent), true); }
+
+    bool pc_connected() const { return pc_ != PeerRoles::kNone; }
+    void press_pc_key(uint16_t usage) {
+        const uint16_t pc = pc_;
+        if (pc == PeerRoles::kNone) return;
+        const uint8_t press[] = {static_cast<uint8_t>(usage), static_cast<uint8_t>(usage >> 8)};
+        const uint8_t release[] = {0, 0};
+        send_report(press, pc);
+        send_report(release, pc);
     }
 
     void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
-        since_ms_ = millis();
-        pending_ = info.getConnHandle();
-        subscribed_ = 0;
+        with_roles([&] { roles_.connected(info.getConnHandle(), millis()); });
         NimBLEDevice::startSecurity(info.getConnHandle());
     }
 
@@ -170,45 +222,105 @@ public:
             server_->disconnect(info);
             return;
         }
-        if (active_ != kNone) return;
-        pending_ = kNone;
-        active_ = info.getConnHandle();
-        server_cb().onConnect(server_, info);
-        if (subscribed_) char_cb().onSubscribe(tx_, info, subscribed_);
+        const std::string id = info.getIdAddress().toString();
+        bool is_phone = false;
+        with_roles([&] { is_phone = roles_.paired(info.getConnHandle(), id == known_phone_); });
+        if (is_phone) phone_arrived(info);
     }
 
     void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int reason) override {
-        if (info.getConnHandle() == pending_) {
-            pending_ = kNone;
-            show_code(kNoPairCode);
-        }
-        if (info.getConnHandle() == active_) {
-            active_ = kNone;
-            server_cb().onDisconnect(server_, info, reason);  // advertises again
-        } else {
-            NimBLEDevice::startAdvertising();
+        const uint16_t handle = info.getConnHandle();
+        bool was_pairing = false;
+        const bool was_phone = handle == phone_;
+        const char* who = was_phone ? "phone" : handle == pc_ ? "pc" : "other";
+        Serial.printf("[ble] %s left, reason=%d\n", who, reason);
+        with_roles([&] {
+            was_pairing = roles_.pairing();
+            roles_.disconnected(handle);
+            was_pairing = was_pairing && !roles_.pairing();
+        });
+        if (was_pairing) show_code(kNoPairCode);
+        if (was_phone) {
+            subscribed_ = 0;
+            server_cb().onDisconnect(server_, info, reason);
         }
     }
 
     void onSubscribe(NimBLECharacteristic* c, NimBLEConnInfo& info, uint16_t value) override {
-        if (info.getConnHandle() == active_) char_cb().onSubscribe(c, info, value);
-        else subscribed_ = value;
+        const uint16_t handle = info.getConnHandle();
+        if (c == report_) {
+            with_roles([&] { roles_.uses_hid(handle, value != 0); });
+            Serial.printf("[pc] media remote %s, pc=%d\n", value ? "in use" : "released", pc_connected());
+            return;
+        }
+        if (c != tx_) return;
+        if (handle == phone_) {
+            char_cb().onSubscribe(c, info, value);
+            return;
+        }
+        subscribed_ = value;
+        if (value) claim_phone(info);
     }
 
     void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
-        if (info.getConnHandle() == active_ && info.isAuthenticated()) char_cb().onWrite(c, info);
+        if (!info.isAuthenticated()) return;
+        if (info.getConnHandle() != phone_) claim_phone(info);
+        if (info.getConnHandle() == phone_) char_cb().onWrite(c, info);
     }
 
 private:
-    static constexpr uint16_t kNone = 0xFFFF;
-    static constexpr uint32_t kPairMs = 45000;
     static NimBLEServerCallbacks& server_cb() { return *g_watch; }
     static NimBLECharacteristicCallbacks& char_cb() { return *g_watch; }
 
+    // Changes the roles and leaves the result where any task can read it.
+    template <typename F>
+    void with_roles(F change) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        change();
+        phone_ = roles_.phone();
+        pc_ = roles_.pc();
+    }
+
+    void claim_phone(NimBLEConnInfo& info) {
+        bool is_phone = false;
+        with_roles([&] { is_phone = roles_.uses_chronos(info.getConnHandle()); });
+        if (is_phone) phone_arrived(info);
+    }
+
+    void phone_arrived(NimBLEConnInfo& info) {
+        const std::string id = info.getIdAddress().toString();
+        with_roles([&] {
+            save_phone_ = save_phone_ || id != known_phone_;
+            known_phone_ = id;
+        });
+        server_cb().onConnect(server_, info);
+        if (subscribed_) char_cb().onSubscribe(tx_, info, subscribed_);
+    }
+
+    void add_hid() {
+        NimBLEHIDDevice* hid = hid_ = new NimBLEHIDDevice(server_);
+        hid->setManufacturer("Pip-Boy Knob");
+        hid->setPnp(0x02, 0x303A, 0x1001, 0x0100);
+        hid->setHidInfo(0, 0x01);
+        hid->setReportMap(kHidReportMap, sizeof(kHidReportMap));
+        hid->setBatteryLevel(static_cast<uint8_t>(g_battery.load()));
+        report_ = hid->getInputReport(1);
+        report_->setCallbacks(this);
+        NimBLEDevice::getAdvertising()->addServiceUUID(hid->getHidService()->getUUID());
+    }
+
+    void send_report(const uint8_t (&report)[2], uint16_t handle) {
+        for (int i = 0; i < 10 && !report_->notify(report, sizeof(report), handle); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+    }
+
     NimBLEServer* server_ = nullptr;
-    NimBLECharacteristic* tx_ = nullptr;
-    std::atomic<uint16_t> pending_{kNone}, active_{kNone};
-    std::atomic<uint32_t> since_ms_{0};
+    NimBLEHIDDevice* hid_ = nullptr;
+    NimBLECharacteristic *tx_ = nullptr, *report_ = nullptr;
+    std::mutex mutex_;  // protects roles_, known_phone_ and save_phone_
+    PeerRoles roles_;
+    std::string known_phone_;
+    bool save_phone_ = false;
+    std::atomic<uint16_t> phone_{PeerRoles::kNone}, pc_{PeerRoles::kNone};
     uint16_t subscribed_ = 0;
 };
 Guard g_guard;
@@ -226,12 +338,22 @@ void send_keys() {
     }
 }
 
+void send_pc_keys() {
+    const PcKey key = g_pc_key.exchange(PcKey::None);
+    const int volume = std::max(-50, std::min(50, g_pc_volume.exchange(0)));
+    if (key != PcKey::None) g_guard.press_pc_key(kPcKeyUsage[static_cast<int>(key)]);
+    for (int i = 0; i < abs(volume); ++i) g_guard.press_pc_key(volume > 0 ? kPcVolumeUp : kPcVolumeDown);
+}
+
 void phone_task(void*) {
     for (;;) {
         chronos_loop();
         g_guard.check_timeout();
+        g_guard.keep_advertising();
+        g_guard.save_known_phone();
         send_keys();
-        vTaskDelay(pdMS_TO_TICKS(50));
+        send_pc_keys();
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
@@ -277,6 +399,7 @@ void chronos_loop() {
     if (level * 2 + charging != last) {
         last = level * 2 + charging;
         g_watch->setBattery(level, charging);
+        g_guard.set_battery(level);
     }
     g_watch->loop();
 }
@@ -299,3 +422,6 @@ bool chronos_take_nav(PhoneNav& out) { return take(out, g_nav, g_nav_new); }
 bool chronos_take_weather(PhoneWeather& out) { return take(out, g_weather, g_weather_new); }
 void chronos_media(MediaKey key) { g_key = key; }
 void chronos_volume(int steps) { g_volume += steps; }
+bool ble_pc_connected() { return g_guard.pc_connected(); }
+void ble_pc_key(PcKey key) { g_pc_key = key; }
+void ble_pc_volume(int steps) { g_pc_volume += steps; }

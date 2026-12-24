@@ -11,7 +11,7 @@ bool UsbPrompt::update(bool host, uint32_t now_ms) {
         if (stable >= kGoneMs) asked_ = false;
         return false;
     }
-    if (asked_ || stable < kStableMs) return false;
+    if (asked_ || stable < stable_ms_) return false;
     asked_ = true;
     return true;
 }

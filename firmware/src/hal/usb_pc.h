@@ -9,7 +9,7 @@
 #endif
 
 #ifdef __cplusplus
-enum class PcKey : uint8_t { None, Mute, Previous, Toggle, Next };
+#include "pc_keys.h"
 
 bool usb_pc_begin();
 bool usb_pc_active();

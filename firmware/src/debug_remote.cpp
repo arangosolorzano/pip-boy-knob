@@ -63,6 +63,7 @@ void poll_cb(lv_timer_t*) {
             case 'd': shell_on_gesture(Gesture::SwipeDown, 180, 60); break;
             case 'h': shell_on_gesture(Gesture::LongPress, 180, 310); break;
             case 't': shell_on_gesture(Gesture::Tap, 180, 25); break;   // top arc
+            case 'b': shell_on_gesture(Gesture::Tap, 180, 325); break;  // bottom arc: asks for PC mode
             case 'c': shell_on_gesture(Gesture::Tap, 180, 259); break;  // list row, or LANGUAGE in the panel
             case 'm': shell_on_gesture(Gesture::Tap, 180, 187); break;  // THEME in the panel
             case 'g': shell_on_gesture(Gesture::Tap, 180, 223); break;  // LIGHTS in the panel

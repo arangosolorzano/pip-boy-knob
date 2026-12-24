@@ -23,15 +23,13 @@ void press(uint16_t usage) {
 }
 
 void pc_task(void*) {
-    constexpr uint16_t usages[] = {0, CONSUMER_CONTROL_MUTE, CONSUMER_CONTROL_SCAN_PREVIOUS,
-                                   CONSUMER_CONTROL_PLAY_PAUSE, CONSUMER_CONTROL_SCAN_NEXT};
     for (;;) {
         const PcKey key = g_key.exchange(PcKey::None);
         const int volume = std::max(-50, std::min(50, g_volume.exchange(0)));
         if (tud_mounted()) {
-            if (key != PcKey::None) press(usages[static_cast<int>(key)]);
+            if (key != PcKey::None) press(kPcKeyUsage[static_cast<int>(key)]);
             for (int i = 0; i < abs(volume); ++i) {
-                press(volume > 0 ? CONSUMER_CONTROL_VOLUME_INCREMENT : CONSUMER_CONTROL_VOLUME_DECREMENT);
+                press(volume > 0 ? kPcVolumeUp : kPcVolumeDown);
             }
         }
         vTaskDelay(pdMS_TO_TICKS(10));

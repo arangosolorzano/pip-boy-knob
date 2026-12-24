@@ -79,6 +79,13 @@ void test_kv_ignores_comments_and_sections() {
 }
 void test_kv_keeps_hash_inside_value() { EQ_STR("ab#c", parse_key_values("K=ab#c\n")["K"]); }
 
+void test_bluetooth_summary() {
+    EQ_STR("NO", bluetooth_summary(false, false));
+    EQ_STR("PHONE", bluetooth_summary(true, false));
+    EQ_STR("PC", bluetooth_summary(false, true));
+    EQ_STR("PHONE+PC", bluetooth_summary(true, true));
+}
+
 void test_status_left_icons() {
     EQ_STR(ICON_USB "  ·  " ICON_BT, status_left(true, 94, true));
     EQ_STR(ICON_USB_OFF " 94%  ·  " ICON_BT_OFF, status_left(false, 94, false));
@@ -110,6 +117,7 @@ int main(int, char**) {
     RUN_TEST(test_kv_ignores_comments_and_sections);
     RUN_TEST(test_kv_keeps_hash_inside_value);
     RUN_TEST(test_status_left_icons);
+    RUN_TEST(test_bluetooth_summary);
     RUN_TEST(test_status_wifi_bars);
     RUN_TEST(test_status_problems);
     return UNITY_END();

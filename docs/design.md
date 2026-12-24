@@ -63,8 +63,8 @@ Planned, not started.
 | Wi-Fi and clock | Done |
 | Phone link through Chronos | Working; reminders to be checked |
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
-| PC mode over USB | Being tested |
-| PC mode over Bluetooth | Planned |
+| PC mode over USB | Done |
+| PC mode over Bluetooth | Done |
 | AI terminal | Planned |
 | PC statistics screen (AIDA64) | Planned |
 | Music from the SD card and internet radio | Planned; the stations shown now are samples |

@@ -39,6 +39,7 @@ void shell_set_row_tap_cb(int tab_index, int subtab, void (*cb)(int row));  // o
 void shell_add_stations();                                       // sample stations, behind RADIO › PHONE
 void shell_set_sys(SysRow row, const char* value);               // changes the value of a STAT › SYSTEM row
 void shell_set_sys_tap_cb(void (*cb)(SysRow row));               // on tapping a STAT › SYSTEM row
+void shell_set_status_tap_cb(void (*cb)());                       // on tapping the bottom arc
 
 // Inputs: called by the touch controller, the knob and the test remote control.
 void shell_on_gesture(Gesture g, int x0, int y0);
