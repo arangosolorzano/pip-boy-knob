@@ -135,7 +135,10 @@ void display_start_ui_task() {
     lv_refr_now(g_disp);  // first frame in the panel's GRAM before turning on the backlight
     g_lit = true;
     g_backlight->setBrightness(g_brightness);
-    xTaskCreatePinnedToCore(ui_task, "lvgl", 8192, nullptr, 2, nullptr, 1);
+    // Static stack: with little free memory at boot, a dynamic one could fail and leave the screen frozen.
+    static StackType_t stack[8192];
+    static StaticTask_t task;
+    xTaskCreateStaticPinnedToCore(ui_task, "lvgl", sizeof(stack), nullptr, 2, stack, &task, 1);
 }
 
 void display_set_brightness(uint8_t pct) {

@@ -6,7 +6,7 @@ A Pip-Boy style companion that works on the desk next to a PC and in a pocket ne
 
 ## Hardware limits that shaped the design
 
-- 8 MB of PSRAM is plenty, but internal RAM is scarce. Wi-Fi, Bluetooth and the display buffers leave about 57 KB free.
+- 8 MB of PSRAM is plenty, but internal RAM is scarce. Wi-Fi, Bluetooth and the display buffers leave about 47 KB free.
 - The ESP32-S3 has Bluetooth LE only. Bluetooth audio needs the second chip, a classic ESP32.
 - There is no GPS and no speaker, only a headphone jack.
 
@@ -63,7 +63,7 @@ Planned, not started.
 | Wi-Fi and clock | Done |
 | Phone link through Chronos | Working; reminders to be checked |
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
-| PC mode over USB | Written, switched off until a memory problem is fixed |
+| PC mode over USB | Being tested |
 | PC mode over Bluetooth | Planned |
 | AI terminal | Planned |
 | PC statistics screen (AIDA64) | Planned |

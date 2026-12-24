@@ -95,7 +95,9 @@ void copy_nav() {
 
 void copy_weather() {
     PhoneWeather w;
-    w.count = std::min(g_watch->getWeatherCount(), 7);
+    // The library never initialises its counter: until the first forecast arrives it holds garbage.
+    const int count = g_watch->getWeatherCount();
+    w.count = count >= 0 && count <= CS_WEATHER_SIZE ? std::min(count, 7) : 0;
     for (int i = 0; i < w.count; ++i) {
         const Weather& d = g_watch->getWeatherAt(i);
         w.days[i] = {d.day, d.icon, d.temp, d.high, d.low};

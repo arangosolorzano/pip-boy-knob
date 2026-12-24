@@ -42,7 +42,7 @@ It also has:
 - Bluetooth pairing protected by a 6-digit code shown on the knob.
 - Wi-Fi setup over the USB cable or from the SD card, and automatic time.
 
-**Not working yet:** PC mode (volume and media keys over USB) is written but switched off, step counting has no data source, and the radio stations are samples. MAP needs the phone, because the board has no GPS.
+**Not working yet:** PC mode (volume and media keys over USB) is still being tested, step counting has no data source, and the radio stations are samples. MAP needs the phone, because the board has no GPS.
 
 ## Controls
 

@@ -44,12 +44,12 @@ void receive_config() {
     const String kind = header.substring(0, space);
     const size_t len = header.substring(space + 1).toInt();
     const char* path = kind == "wifi" ? kWifiFile : (kind == "settings" ? kSettingsFile : nullptr);
-    static char buf[kConfigMaxBytes + 1];
-    const size_t got = path && space > 0 && len > 0 && len <= kConfigMaxBytes ? Serial.readBytes(buf, len) : 0;
+    static char* const buf = static_cast<char*>(ps_malloc(kConfigMaxBytes + 1));  // PSRAM: internal memory is scarce
+    const size_t got = buf && path && space > 0 && len > 0 && len <= kConfigMaxBytes ? Serial.readBytes(buf, len) : 0;
     bool ok = got > 0 && got == len;
-    buf[got] = 0;
+    if (buf) buf[got] = 0;
     if (ok) ok = storage_write_text(path, buf);
-    memset(buf, 0, sizeof(buf));
+    if (buf) memset(buf, 0, kConfigMaxBytes + 1);  // it may hold passwords
     if (ok) wifi_reload();
     Serial.printf("\n[remote] config %s\n", ok ? "OK" : "FAILED");
 }
