@@ -21,6 +21,19 @@ def posix_tz():
     return name + sign + rest
 
 
+def ask_place():
+    print("Place for the forecast (Enter to skip). It is sent to open-meteo.com rounded to about 1 km.")
+    lat = input("  Latitude, e.g. 40.42: ").strip()
+    if not lat:
+        return ""
+    lon = input("  Longitude, e.g. -3.70: ").strip()
+    try:
+        float(lat), float(lon)
+    except ValueError:
+        sys.exit("Those are not decimal degrees. Nothing was sent.")
+    return "LAT=%s\nLON=%s\nCITY=%s\n" % (lat, lon, input("  Name to show: ").strip())
+
+
 def ask_network(title, priority):
     ssid = input(title).strip()
     if not ssid:
@@ -53,8 +66,9 @@ def main():
             sys.exit("Without a main network there is nothing to set up.")
         nets += ask_network("Second network, e.g. your phone hotspot (Enter to skip): ", 5)
     tz = posix_tz()
+    place = ask_place()
     port = open_port()
-    if not send(port, "settings", "TIMEZONE=%s\nNTP_SERVER=pool.ntp.org\n" % tz):
+    if not send(port, "settings", "TIMEZONE=%s\nNTP_SERVER=pool.ntp.org\n" % tz + place):
         sys.exit("The knob could not save settings.txt. Is it switched on, with the card inserted?")
     print("Time zone:", tz)
     if only_time:

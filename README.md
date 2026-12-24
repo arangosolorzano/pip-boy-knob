@@ -29,7 +29,7 @@ All images are real screenshots taken from the device over USB.
 |---|---|
 | **STAT** | Status of every part of the board; tap to test the microphone and sound |
 | **HEALTH** | Water, coffee and beer counters, with a chart of the last 7 days |
-| **WEATHER** | Large clock, today's weather and forecast |
+| **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | Reminders you can tick off, and a history of phone notifications |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
 | **RADIO** | Phone music: title, previous, play/pause, next, and volume with the knob |

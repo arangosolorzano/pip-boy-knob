@@ -29,11 +29,12 @@ void PeerRoles::disconnected(uint16_t handle) {
     if (phone_ == handle) phone_ = kNone;
 }
 
-bool PeerRoles::paired(uint16_t handle, bool known_phone) {
+bool PeerRoles::paired(uint16_t handle, bool known_phone, bool known_pc) {
     Peer* p = find(handle);
     if (!p) return false;
     p->paired = true;
     p->known_phone = known_phone;
+    if (known_pc) p->hid = true;
     return promote(*p);
 }
 

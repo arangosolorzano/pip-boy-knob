@@ -6,6 +6,8 @@ THEME=green            # green | amber
 BRIGHTNESS=70
 LANGUAGE=en            # en | es
 NTP_SERVER=pool.ntp.org
-# Optional manual location (not used yet)
+# Place for the forecast over Wi-Fi, in decimal degrees. It is sent to open-meteo.com rounded to about 1 km.
+# CITY is only the name shown on screen. Without LAT and LON the forecast comes from the phone.
 LAT=
 LON=
+CITY=

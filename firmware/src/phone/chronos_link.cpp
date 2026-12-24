@@ -67,6 +67,13 @@ void on_notification(Notification n) {
     set_alert(n.app, n.title, n.message, false);
 }
 
+// The library silently drops notices whose state is not 2: this shows whether the phone sent one at all.
+void on_packet(uint8_t* data, int len) {
+    if (len < 6) return;
+    Serial.printf("[phone] packet %02X cmd=%02X len=%d\n", data[0], data[4], len);
+    if (len >= 8 && data[0] == 0xAB && data[4] == 0x72) Serial.printf("[phone] notice icon=%d state=%d\n", data[6], data[7]);
+}
+
 void on_ringer(String caller, bool ringing) {
     Serial.printf("[phone] call %s\n", ringing ? "ringing" : "ended");
     if (ringing) set_alert("", caller, "", true);
@@ -138,6 +145,8 @@ public:
         Preferences prefs;
         prefs.begin("phone", true);
         known_phone_ = prefs.getString("id", "").c_str();
+        known_pc_ = prefs.getString("pc", "").c_str();
+        const bool hid = !prefs.getBool("nohid", false);
         prefs.end();
         server_ = NimBLEDevice::getServer();
         NimBLEService* service = server_->getServiceByUUID(CS_SERVICE_UUID);
@@ -153,7 +162,8 @@ public:
             vTaskDelay(pdMS_TO_TICKS(20));
             NimBLEDevice::stopAdvertising();
         }
-        add_hid();
+        if (hid) add_hid();
+        Serial.printf("[ble] known phone=%d pc=%d, pc service=%d\n", !known_phone_.empty(), !known_pc_.empty(), hid);
     }
 
     // Kicks out whoever does not pair in time: they hold the connection and keep the real phone out.
@@ -173,15 +183,16 @@ public:
     }
 
     // The flash is written from our task: the NimBLE one has a small stack.
-    void save_known_phone() {
+    void save_known_peers() {
         std::unique_lock<std::mutex> lock(mutex_);
-        if (!save_phone_) return;
-        save_phone_ = false;
-        const std::string id = known_phone_;
+        if (!save_peers_) return;
+        save_peers_ = false;
+        const std::string id = known_phone_, pc = known_pc_;
         lock.unlock();
         Preferences prefs;
         prefs.begin("phone", false);
         prefs.putString("id", id.c_str());
+        prefs.putString("pc", pc.c_str());
         prefs.end();
     }
 
@@ -191,7 +202,9 @@ public:
         tx_->notify(cmd, sizeof(cmd), phone_);
     }
 
-    void set_battery(int percent) { hid_->setBatteryLevel(static_cast<uint8_t>(percent), true); }
+    void set_battery(int percent) {
+        if (hid_) hid_->setBatteryLevel(static_cast<uint8_t>(percent), true);
+    }
 
     bool pc_connected() const { return pc_ != PeerRoles::kNone; }
     void press_pc_key(uint16_t usage) {
@@ -224,7 +237,13 @@ public:
         }
         const std::string id = info.getIdAddress().toString();
         bool is_phone = false;
-        with_roles([&] { is_phone = roles_.paired(info.getConnHandle(), id == known_phone_); });
+        bool known_phone = false, known_pc = false;
+        with_roles([&] {
+            known_phone = id == known_phone_;
+            known_pc = id == known_pc_;
+            is_phone = roles_.paired(info.getConnHandle(), known_phone, known_pc);
+        });
+        Serial.printf("[ble] paired: known phone=%d pc=%d\n", known_phone, known_pc);
         if (is_phone) phone_arrived(info);
     }
 
@@ -249,11 +268,18 @@ public:
     void onSubscribe(NimBLECharacteristic* c, NimBLEConnInfo& info, uint16_t value) override {
         const uint16_t handle = info.getConnHandle();
         if (c == report_) {
-            with_roles([&] { roles_.uses_hid(handle, value != 0); });
+            with_roles([&] {
+                roles_.uses_hid(handle, value != 0);
+                const std::string id = info.getIdAddress().toString();
+                if (roles_.pc() != handle || id == known_pc_) return;
+                known_pc_ = id;
+                save_peers_ = true;
+            });
             Serial.printf("[pc] media remote %s, pc=%d\n", value ? "in use" : "released", pc_connected());
             return;
         }
         if (c != tx_) return;
+        Serial.printf("[phone] data channel subscribed=%d\n", value);
         if (handle == phone_) {
             char_cb().onSubscribe(c, info, value);
             return;
@@ -290,8 +316,9 @@ private:
     void phone_arrived(NimBLEConnInfo& info) {
         const std::string id = info.getIdAddress().toString();
         with_roles([&] {
-            save_phone_ = save_phone_ || id != known_phone_;
+            save_peers_ = save_peers_ || id != known_phone_ || id == known_pc_;
             known_phone_ = id;
+            if (known_pc_ == id) known_pc_.clear();
         });
         server_cb().onConnect(server_, info);
         if (subscribed_) char_cb().onSubscribe(tx_, info, subscribed_);
@@ -316,10 +343,10 @@ private:
     NimBLEServer* server_ = nullptr;
     NimBLEHIDDevice* hid_ = nullptr;
     NimBLECharacteristic *tx_ = nullptr, *report_ = nullptr;
-    std::mutex mutex_;  // protects roles_, known_phone_ and save_phone_
+    std::mutex mutex_;  // protects roles_, known_phone_, known_pc_ and save_peers_
     PeerRoles roles_;
-    std::string known_phone_;
-    bool save_phone_ = false;
+    std::string known_phone_, known_pc_;
+    bool save_peers_ = false;
     std::atomic<uint16_t> phone_{PeerRoles::kNone}, pc_{PeerRoles::kNone};
     uint16_t subscribed_ = 0;
 };
@@ -350,7 +377,7 @@ void phone_task(void*) {
         chronos_loop();
         g_guard.check_timeout();
         g_guard.keep_advertising();
-        g_guard.save_known_phone();
+        g_guard.save_known_peers();
         send_keys();
         send_pc_keys();
         vTaskDelay(pdMS_TO_TICKS(20));
@@ -365,6 +392,7 @@ void init_task(void* name) {
     g_watch->setConnectionCallback(on_connection);
     g_watch->setNotificationCallback(on_notification);
     g_watch->setRingerCallback(on_ringer);
+    g_watch->setDataCallback(on_packet);
     g_watch->setConfigurationCallback(on_config);
     g_watch->begin();
     NimBLEDevice::setSecurityAuth(true, true, true);  // remember the phone, require a code, modern encryption
@@ -425,3 +453,10 @@ void chronos_volume(int steps) { g_volume += steps; }
 bool ble_pc_connected() { return g_guard.pc_connected(); }
 void ble_pc_key(PcKey key) { g_pc_key = key; }
 void ble_pc_volume(int steps) { g_pc_volume += steps; }
+void ble_pc_toggle_service() {
+    Preferences prefs;
+    prefs.begin("phone", false);
+    prefs.putBool("nohid", !prefs.getBool("nohid", false));
+    prefs.end();
+    ESP.restart();
+}

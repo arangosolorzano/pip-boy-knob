@@ -4,6 +4,7 @@
 #include <string>
 
 #include "pc_keys.h"
+#include "weather_report.h"
 
 // BLE link with the Chronos Android app (ChronosESP32 library over NimBLE). Texts arrive already
 // cleaned for our fonts. The phone has to pair with the 6-digit code shown on the
@@ -38,14 +39,7 @@ bool chronos_take_alert(PhoneAlert& out);
 bool chronos_take_music(PhoneMusic& out);
 bool chronos_take_nav(PhoneNav& out);
 
-struct PhoneWeather {
-    struct Day {
-        int weekday, icon, temp, high, low;  // weekday: 0 = Sunday; icon: index into Txt::Conditions
-    };
-    int count = 0;
-    Day days[7] = {};
-    std::string city;
-};
+using PhoneWeather = WeatherReport;
 bool chronos_take_weather(PhoneWeather& out);
 
 // Phone controls. They do not block: the phone task sends them.
@@ -57,3 +51,4 @@ void chronos_volume(int steps);  // + up, - down
 bool ble_pc_connected();  // a paired PC (never the phone) is using the remote
 void ble_pc_key(PcKey key);  // these do not block either
 void ble_pc_volume(int steps);
+void ble_pc_toggle_service();  // test: turns the media remote service on or off and restarts the knob

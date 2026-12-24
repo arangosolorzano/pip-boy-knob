@@ -44,7 +44,7 @@ void test_every_text_exists_and_fits_the_fonts() {
 }
 
 void test_lists_have_the_same_length() {
-    const struct { Txt id; int n; } lists[] = {{Txt::Weekdays, 7}, {Txt::WeekLetters, 7}, {Txt::Months, 12}, {Txt::Conditions, 8}};
+    const struct { Txt id; int n; } lists[] = {{Txt::Weekdays, 7}, {Txt::WeekLetters, 7}, {Txt::Months, 12}, {Txt::Conditions, 9}};
     for (const auto& l : lists) {
         for (int k = 0; k < static_cast<int>(Lang::Count); ++k) {
             set_language(static_cast<Lang>(k));

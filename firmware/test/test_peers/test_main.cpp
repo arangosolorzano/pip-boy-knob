@@ -51,6 +51,15 @@ void test_phone_is_never_a_pc() {
     known.paired(1, true);
     TEST_ASSERT_EQUAL(kNone, known.pc());
 }
+void test_known_pc_needs_no_new_subscription() {
+    PeerRoles r;
+    r.connected(1, 0);  // on reconnecting, Windows does not subscribe again
+    r.paired(1, false, true);
+    TEST_ASSERT_EQUAL(1, r.pc());
+    r.uses_chronos(1);  // it was the phone after all
+    TEST_ASSERT_EQUAL(kNone, r.pc());
+    TEST_ASSERT_EQUAL(1, r.phone());
+}
 void test_disconnecting_frees_the_role() {
     PeerRoles r;
     r.connected(1, 0);
@@ -88,6 +97,7 @@ int main() {
     RUN_TEST(test_pc_first_does_not_take_the_phone_role);
     RUN_TEST(test_unpaired_pc_gets_nothing);
     RUN_TEST(test_phone_is_never_a_pc);
+    RUN_TEST(test_known_pc_needs_no_new_subscription);
     RUN_TEST(test_disconnecting_frees_the_role);
     RUN_TEST(test_expires_only_without_pairing);
     RUN_TEST(test_unknown_handle_is_ignored);

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
+#include "net/weather_client.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
 #include "shell.h"
@@ -45,7 +46,9 @@ void refresh() {
         const PhoneWeather::Day& d = g_weather.days[first];
         // The current temperature is only valid if the data is from today.
         set_text(g_temp, first == 0 ? std::to_string(d.temp) + "°" : std::to_string(d.high) + "°/" + std::to_string(d.low) + "°");
-        set_text(g_condition, tr_item(Txt::Conditions, d.icon));
+        // The phone says "sunny" at night too, and the last forecast may be from before sunset.
+        const bool night = known && (t.tm_hour < 5 || t.tm_hour >= 20);
+        set_text(g_condition, tr_item(Txt::Conditions, d.icon == 1 && night ? 8 : d.icon));
     } else {
         set_text(g_temp, "");
         set_text(g_condition, tr(Txt::NoWeather));
@@ -62,7 +65,10 @@ void refresh() {
 }
 
 void on_timer(lv_timer_t*) {
-    chronos_take_weather(g_weather);
+    static bool from_wifi = false;  // it wins over the phone's: right place name and no app needed
+    if (weather_client_take(g_weather)) from_wifi = true;
+    WeatherReport phone;
+    if (chronos_take_weather(phone) && !from_wifi) g_weather = phone;
     refresh();
 }
 

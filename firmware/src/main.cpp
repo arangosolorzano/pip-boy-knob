@@ -14,6 +14,7 @@
 #include "hal/storage.h"
 #include "hal/touch.h"
 #include "hal/usb_pc.h"
+#include "net/weather_client.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
 #include "ui/alerts_view.h"
@@ -101,6 +102,7 @@ void setup() {
     lv_timer_create(update_status, kStatusPeriodMs, nullptr);  // in the LVGL task
     health_view_begin();
     weather_view_begin();
+    weather_client_begin();
     alerts_view_begin();
     phone_view_begin();
     shell_add_stations();

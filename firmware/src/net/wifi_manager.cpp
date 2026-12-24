@@ -11,6 +11,7 @@
 #include "config_files.h"
 #include "config_parser.h"
 #include "hal/storage.h"
+#include "weather_client.h"
 
 namespace {
 
@@ -78,6 +79,8 @@ void load_settings() {
     }
     const std::string ntp = kv["NTP_SERVER"].empty() ? "pool.ntp.org" : kv["NTP_SERVER"];
     if (ntp != g_ntp) g_ntp = ntp;
+    WeatherPlace place;
+    if (parse_weather_place(kv["LAT"], kv["LON"], kv["CITY"], place)) weather_client_set_place(place);
 }
 
 bool try_network(const WifiNetwork& n) {
