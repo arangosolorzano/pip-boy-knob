@@ -7,8 +7,8 @@ A Pip-Boy style companion that works on the desk next to a PC and in a pocket ne
 ## Hardware limits that shaped the design
 
 - 8 MB of PSRAM is plenty, but internal RAM is scarce. Wi-Fi, Bluetooth and the display buffers leave about 47 KB free.
-- The ESP32-S3 has Bluetooth LE only. Bluetooth audio needs the second chip, a classic ESP32.
-- There is no GPS and no speaker, only a headphone jack.
+- The ESP32-S3 has Bluetooth LE only. Bluetooth headphones need Bluetooth Classic, so the knob cannot play to them. This board has no second chip.
+- There is no GPS. Sound comes out of the headphone jack; the schematic also has a speaker amplifier, not tested yet.
 
 ## Architecture
 
@@ -70,4 +70,4 @@ Planned, not started.
 | Internet radio | Working: MP3 over plain HTTP, three stations in `lib/core/stations.h` |
 | Music from the SD card | Planned |
 | Own Android app | Planned |
-| Bluetooth audio on the second chip | Planned |
+| Bluetooth headphones | Not possible on this board |

@@ -67,7 +67,7 @@ It also has:
 
 ## Build
 
-You need [PlatformIO](https://platformio.org/install) and a USB-C data cable. The connector works in both orientations, but only one of them reaches the ESP32-S3. If no port appears, flip the cable.
+You need [PlatformIO](https://platformio.org/install) and a USB-C data cable. If no port appears, try another data cable or USB port. Some knobs sold under the same name carry a second chip on one side of the connector; on those, flip the cable.
 
 **1. Back up the factory firmware.** Do this first: it is the only way back.
 

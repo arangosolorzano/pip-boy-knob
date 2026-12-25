@@ -42,7 +42,7 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 2. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
 3. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
 4. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-5. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos, then Bluetooth audio on the second chip.
+5. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos. Bluetooth headphones cannot connect to this knob: the board is a JC3636K718 with a single ESP32-S3, which has no Bluetooth Classic (see docs/hardware-notes.md).
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network, the exact number of LEDs (12 assumed).
 
@@ -71,7 +71,7 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 - **No room for TLS.** It needs over 32 KB of internal memory, so the weather uses plain HTTP with the location rounded to about 1 km.
 - **The log's `fps` drops when nothing moves:** the bright line now rests 4 to 20 seconds between passes. Measure with `remote.py fps:16`.
 - **Screenshots do not show the scanlines or the noise:** both are added when sending to the panel. The CRT slider controls both; 0 turns them off.
-- **No port?** Flip the USB-C connector and check that the USB icon is not struck through. PC mode over USB also hides the port.
+- **No port?** Try another data cable or USB port and check that the USB icon is not struck through. Flipping the connector changes nothing on this board. PC mode over USB also hides the port.
 - **Do not upload with `-t nobuild`:** it fails. Use the normal upload.
 - **Windows remembers the Bluetooth services.** After changing them, remove PIPBOY-KNOB in Windows and pair again.
 - **GPIO 0, 3, 45 and 46** are strapping pins: do not force them during reset.

@@ -13,14 +13,20 @@ Unit: Waveshare ESP32-S3-Knob-Touch-LCD-1.8, the same board as the Guition JC363
 | Knob | 1 clockwise, 2 counterclockwise | two switches, active low |
 | microSD, 4-bit SDMMC | CLK 39, CMD 38, D0 40, D1 41, D2 48, D3 47 | 20 MHz |
 | PCM5100A DAC, I2S | BCK 3, WS 45, DOUT 42 | no MCLK |
-| I2S selector, S3 or classic ESP32 | 46 | |
+| Speaker amplifier NS4150B, enable | 46 | high turns it on; not tested yet. `pins.h` still calls it `I2S_SWITCH` |
 | PDM microphone | CLK 5, DATA 4 | |
 | Battery ADC | 6 | 1:2 divider |
-| WS2812 strip | 0 | 12 LEDs assumed |
+| WS2812 strip | 0 | the schematic has 13; the firmware drives 12 |
 
 GPIO 0, 3, 45 and 46 are strapping pins. Do not force their level during reset.
 
-The USB-C connector is reversible, but each orientation reaches a different chip. One way is the S3's native USB, used for uploads and the serial log. The other is a CH340 wired to the second chip, a classic ESP32.
+## Which board this is
+
+The pinout matches the Guition **JC3636K718** schematic (October 2025), not the JC3636K518C that the seller's documentation describes. The K718 has **one chip**, the ESP32-S3. The older boards add a classic ESP32 for Bluetooth Classic, reached by flipping the USB-C connector. Here both sides of the connector go to the S3, checked by flipping the plug twice.
+
+The ESP32-S3 only has Bluetooth LE, so this board cannot send sound to Bluetooth headphones.
+
+A copy of the schematic is in [Sandjab/Waveshare-ESP32](https://github.com/Sandjab/Waveshare-ESP32/tree/master/devices/guition_knob/docs/schematics). The identification comes from the pins and the USB test; the case has not been opened.
 
 ## Knob
 
@@ -54,7 +60,7 @@ DRV2605 with an ERM motor, library 1. Effect 24 ("Sharp Tick 1") is preloaded, s
 ## Sound and lights
 
 - Headphone output through I2S1 to the 3.5 mm jack: clear.
-- The S3 plays with the I2S selector (GPIO 46) at either level. The firmware keeps it low.
+- The jack plays with GPIO 46 at either level, because that pin only enables the speaker amplifier. The firmware keeps it low.
 - The PDM microphone at 16 kHz records intelligible voice. It has a DC offset of about 1700 that must be removed.
 - The WS2812 strip shows green and amber correctly.
 
