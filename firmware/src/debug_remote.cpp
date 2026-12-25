@@ -67,6 +67,7 @@ void poll_cb(lv_timer_t*) {
             case 'b': shell_on_gesture(Gesture::Tap, 180, 325); break;  // bottom arc: asks for PC mode
             case 'c': shell_on_gesture(Gesture::Tap, 180, 259); break;  // list row, or LANGUAGE in the panel
             case 'm': shell_on_gesture(Gesture::Tap, 180, 187); break;  // THEME in the panel
+            case 'e': shell_on_gesture(Gesture::Tap, 180, 292); break;  // EXIT in PC mode
             case 'g': shell_on_gesture(Gesture::Tap, 180, 223); break;  // LIGHTS in the panel
             case 'x': leds_test_pattern(); break;
             case 'k': ble_pc_toggle_service(); break;

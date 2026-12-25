@@ -46,11 +46,121 @@ void test_strength_zero_noop() {
     TEST_ASSERT_EQUAL_HEX16_ARRAY(orig, px, 9);
 }
 
+// --- Old TV noise ---
+constexpr int kW = 360, kH = 40;
+static uint16_t g_px[kW * kH];
+constexpr uint16_t kAmber = 0xFCE0;
+
+static int changed_rows(int from, int to, uint16_t base) {
+    int n = 0;
+    for (int i = from * kW; i < to * kW; ++i) n += g_px[i] != base;
+    return n;
+}
+
+void test_no_noise_changes_nothing() {
+    fill(g_px, kW * kH, 0x1000);
+    uint32_t rnd = 1;
+    crt_noise(g_px, kW, kH, 0, CrtNoise(), kAmber, rnd);
+    TEST_ASSERT_EQUAL(0, changed_rows(0, kH, 0x1000));
+}
+void test_grain_is_sparse_and_keeps_the_theme_colour() {
+    fill(g_px, kW * kH, 0);
+    uint32_t rnd = 1;
+    CrtNoise n;
+    n.grain = 64;
+    crt_noise(g_px, kW, kH, 0, n, kAmber, rnd);
+    const int changed = changed_rows(0, kH, 0);
+    TEST_ASSERT_GREATER_THAN(kW * kH / 100, changed);
+    TEST_ASSERT_LESS_THAN(kW * kH / 4, changed);
+    for (uint16_t c : g_px) TEST_ASSERT_EQUAL(0, c & 0x1F);  // amber has no blue: neither has its noise
+}
+void test_grain_differs_between_frames() {
+    uint32_t rnd = 1;
+    CrtNoise n;
+    n.grain = 64;
+    static uint16_t first[kW * kH];
+    fill(g_px, kW * kH, 0);
+    crt_noise(g_px, kW, kH, 0, n, kAmber, rnd);
+    for (int i = 0; i < kW * kH; ++i) first[i] = g_px[i];
+    fill(g_px, kW * kH, 0);
+    crt_noise(g_px, kW, kH, 0, n, kAmber, rnd);
+    int different = 0;
+    for (int i = 0; i < kW * kH; ++i) different += first[i] != g_px[i];
+    TEST_ASSERT_GREATER_THAN(100, different);
+}
+void test_band_stays_in_its_rows() {  // the buffer starts at y 100 and the band takes 110-119
+    fill(g_px, kW * kH, 0);
+    uint32_t rnd = 1;
+    CrtNoise n;
+    n.band_y = 110;
+    n.band_h = 10;
+    n.band_grain = 128;
+    crt_noise(g_px, kW, kH, 100, n, kAmber, rnd);
+    TEST_ASSERT_EQUAL(0, changed_rows(0, 10, 0));
+    TEST_ASSERT_GREATER_THAN(100, changed_rows(10, 20, 0));
+    TEST_ASSERT_EQUAL(0, changed_rows(20, kH, 0));
+}
+void test_band_shifts_the_picture() {
+    const int shifts[] = {5, -5};
+    for (int shift : shifts) {
+        fill(g_px, kW * kH, 0);
+        g_px[3 * kW + 50] = g_px[20 * kW + 50] = kAmber;
+        uint32_t rnd = 1;
+        CrtNoise n;
+        n.band_y = 0;
+        n.band_h = 10;
+        n.shift = shift;
+        crt_noise(g_px, kW, kH, 0, n, kAmber, rnd);
+        TEST_ASSERT_EQUAL_HEX16(0, g_px[3 * kW + 50]);
+        TEST_ASSERT_EQUAL_HEX16(kAmber, g_px[3 * kW + 50 + shift]);
+        TEST_ASSERT_EQUAL_HEX16(kAmber, g_px[20 * kW + 50]);
+    }
+}
+void test_noise_is_occasional_and_irregular() {
+    CrtNoiseClock clock(1234);
+    uint32_t start = 0, end = 0, longest = 0, shortest_gap = UINT32_MAX, longest_gap = 0, on = 0;
+    int bursts = 0;
+    bool was = false;
+    for (uint32_t t = 0; t < 600000; t += 33) {
+        const bool active = clock.update(t, 64).active();
+        on += active;
+        if (active && !was) {
+            if (bursts++) {
+                if (t - end < shortest_gap) shortest_gap = t - end;
+                if (t - end > longest_gap) longest_gap = t - end;
+            }
+            start = t;
+        }
+        if (!active && was) {
+            end = t;
+            if (t - start > longest) longest = t - start;
+        }
+        was = active;
+    }
+    TEST_ASSERT_GREATER_THAN(30, bursts);
+    TEST_ASSERT_LESS_THAN(150, bursts);
+    TEST_ASSERT_LESS_THAN(1000, longest);
+    TEST_ASSERT_GREATER_THAN(2900, shortest_gap);
+    TEST_ASSERT_GREATER_THAN(shortest_gap * 2, longest_gap);
+    TEST_ASSERT_LESS_THAN(600000 / 33 / 10, on);  // under 10% of the time
+}
+void test_crt_at_zero_turns_the_noise_off() {
+    CrtNoiseClock clock(1234);
+    for (uint32_t t = 0; t < 120000; t += 33) TEST_ASSERT_FALSE(clock.update(t, 0).active());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_even_rows_untouched);
     RUN_TEST(test_odd_rows_darkened);
     RUN_TEST(test_y0_offset_parity);
     RUN_TEST(test_strength_zero_noop);
+    RUN_TEST(test_no_noise_changes_nothing);
+    RUN_TEST(test_grain_is_sparse_and_keeps_the_theme_colour);
+    RUN_TEST(test_grain_differs_between_frames);
+    RUN_TEST(test_band_stays_in_its_rows);
+    RUN_TEST(test_band_shifts_the_picture);
+    RUN_TEST(test_noise_is_occasional_and_irregular);
+    RUN_TEST(test_crt_at_zero_turns_the_noise_off);
     return UNITY_END();
 }

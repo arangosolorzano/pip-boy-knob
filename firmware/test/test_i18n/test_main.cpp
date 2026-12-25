@@ -43,6 +43,15 @@ void test_every_text_exists_and_fits_the_fonts() {
     }
 }
 
+// The question must say which link found the PC: both looked the same and hid a loose cable.
+void test_pc_question_names_the_link() {
+    TEST_ASSERT_EQUAL_STRING("VIA USB CABLE", tr(Txt::ViaUsb));
+    TEST_ASSERT_EQUAL_STRING("VIA BLUETOOTH", tr(Txt::ViaBluetooth));
+    set_language(Lang::Es);
+    TEST_ASSERT_EQUAL_STRING("POR CABLE USB", tr(Txt::ViaUsb));
+    TEST_ASSERT_EQUAL_STRING("POR BLUETOOTH", tr(Txt::ViaBluetooth));
+}
+
 void test_lists_have_the_same_length() {
     const struct { Txt id; int n; } lists[] = {{Txt::Weekdays, 7}, {Txt::WeekLetters, 7}, {Txt::Months, 12}, {Txt::Conditions, 9}};
     for (const auto& l : lists) {
@@ -66,6 +75,7 @@ int main() {
     RUN_TEST(test_switching_changes_the_text);
     RUN_TEST(test_parse_language);
     RUN_TEST(test_every_text_exists_and_fits_the_fonts);
+    RUN_TEST(test_pc_question_names_the_link);
     RUN_TEST(test_lists_have_the_same_length);
     RUN_TEST(test_list_items);
     return UNITY_END();

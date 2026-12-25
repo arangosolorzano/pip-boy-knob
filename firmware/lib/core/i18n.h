@@ -28,7 +28,8 @@ enum class Lang { En, Es, Count };
     X(NoWeather, "NO WEATHER DATA", "SIN DATOS") X(KnobVolume, "KNOB = VOLUME", "PERILLA = VOLUMEN") \
     /* PC mode */ \
     X(PcFound, "COMPUTER DETECTED", "EQUIPO DETECTADO") X(MobileMode, "MOBILE MODE", "MODO MÓVIL") \
-    X(PcMode, "PC MODE", "MODO PC") X(Waiting, "Waiting for the PC", "Esperando al PC") \
+    X(PcMode, "PC MODE", "MODO PC") X(ViaUsb, "VIA USB CABLE", "POR CABLE USB") X(ViaBluetooth, "VIA BLUETOOTH", "POR BLUETOOTH") \
+    X(Waiting, "Waiting for the PC", "Esperando al PC") \
     X(Mute, "MUTE", "SILENCIO") X(Exit, "EXIT", "SALIR") \
     /* STAT > SYSTEM */ \
     X(SysDisplay, "DISPLAY", "PANTALLA") X(SysKnob, "KNOB", "PERILLA") X(SysHaptics, "VIBRATION", "VIBRACIÓN") \

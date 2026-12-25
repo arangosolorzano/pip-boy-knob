@@ -2,7 +2,7 @@
 
 Read this first when resuming work. Keep it short: update "Where we are" and "Next steps" at the end of each session, and delete what is done.
 
-*Last updated: 2026-12-24.*
+*Last updated: 2026-12-25.*
 
 ## Where we are
 
@@ -29,20 +29,20 @@ How PC mode behaves:
 
 On the evening of 2026-12-24 the phone connected 11 times and closed the link itself each time within seconds (`reason=531`), without sending any data, while Chronos closed by itself on the phone. It stopped after a restart of the knob, **before** any fix was loaded, so the cause is unknown. With the current firmware it then stayed connected for over 6 minutes, sending data, until logging stopped.
 
+- It has not come back: it stayed connected all night, and after restarting the knob the PC returned in seconds and the phone in about 2 minutes, both without a code.
 - Suspect, not proven: the media remote service added for PC mode over Bluetooth.
 - To compare if it comes back: `remote.py k` turns that service off (or on again) and restarts the knob. The choice is remembered. It is **on** now.
 - The log shows `[ble] paired`, `data channel subscribed`, the type and length of each packet (never its contents) and `[ble] ... left, reason=`.
-- Loaded but not confirmed: the knob now remembers the PC, because after a restart it showed no connection while Windows said it was connected. The PC may need to be paired once more. The memory for subscriptions went from 8 to 16.
+- The status line in the log now has `bt=` (NO, PHONE, PC or PHONE+PC).
 
 ## Next steps, in order
 
-1. **Check the phone link** after a night: is Chronos still connected, and does STAT › SYSTEM show PHONE+PC after restarting the knob?
-2. **Reminders, not tested on a stable link.** With the cable in and the log running, first send a control notification from another app enabled in Chronos, then a Samsung reminder that goes off in 2 minutes. No `[phone] notice` line means Chronos did not send it. A state other than 2 means the library dropped it. Chronos gives unknown apps the name "Message", so `is_reminder()` in [alert_list.cpp](firmware/lib/core/alert_list.cpp) may not recognise it, and it would only appear in HISTORY.
+1. **Confirm by hand, loaded on 2026-12-25:** a Samsung reminder that goes off lands in ALERTS › REMINDERS; the old TV noise looks right and is not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
+2. **Pending and repeating reminders: decision needed.** Chronos only forwards a reminder when it goes off. Samsung Reminder has no public API: an [unanswered request](https://forum.developer.samsung.com/t/detail?id=12701-Samsung-Reminder-API) on its developer forum, and the data is in the app's private database. Proposed to the user: reminders of the knob's own, created on a web page it serves over Wi-Fi, with repetition.
 3. **Internet radio over Wi-Fi,** requested by the user: real stations instead of the samples, through the headphone output. Ask which stations or styles they like. Encrypted streams will not fit in memory (see Traps).
-4. **Say USB or BLUETOOTH in the PC question.** Both look the same, and that made it seem the cable was working when it was not.
-5. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
-6. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-7. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos, then Bluetooth audio on the second chip.
+4. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
+5. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
+6. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos, then Bluetooth audio on the second chip.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network, the exact number of LEDs (12 assumed).
 
@@ -64,6 +64,8 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 - **Internal memory is tight** (about 42 KB free, 23 KB at the lowest). TinyUSB comes prebuilt with every class enabled; [usb_unused_classes.c](firmware/src/hal/usb_unused_classes.c) keeps the unused ones out. The LVGL task has a static stack because a dynamic one failed at boot and left the screen frozen.
 - **ChronosESP32:** its constructor needs about 12 KB of stack, and `setNotifyBattery()` must come after `begin()` or the board reboots in a loop.
 - **No room for TLS.** It needs over 32 KB of internal memory, so the weather uses plain HTTP with the location rounded to about 1 km.
+- **Samsung reminders arrive as a generic "Message"** with the reminder as title and only the time as body: `reminder_text()` in [alert_list.cpp](firmware/lib/core/alert_list.cpp) recognises that shape.
+- **Screenshots do not show the scanlines or the noise:** both are added when sending to the panel. The CRT slider controls both; 0 turns them off.
 - **No port?** Flip the USB-C connector and check that the USB icon is not struck through. PC mode over USB also hides the port.
 - **Do not upload with `-t nobuild`:** it fails. Use the normal upload.
 - **Windows remembers the Bluetooth services.** After changing them, remove PIPBOY-KNOB in Windows and pair again.

@@ -14,7 +14,7 @@
 
 namespace {
 
-lv_obj_t *g_ask, *g_ask_title, *g_mobile, *g_pc;
+lv_obj_t *g_ask, *g_ask_title, *g_ask_link, *g_mobile, *g_pc;
 lv_obj_t *g_page, *g_title, *g_state, *g_hint, *g_mute, *g_exit, *g_key[3];
 bool g_ble = false;  // link of the question or of the PC mode page: Bluetooth or USB
 
@@ -49,6 +49,7 @@ void set_text(lv_obj_t* label, const char* s) {
 
 void refresh() {
     set_text(g_ask_title, tr(Txt::PcFound));
+    set_text(g_ask_link, tr(g_ble ? Txt::ViaBluetooth : Txt::ViaUsb));
     set_text(lv_obj_get_child(g_mobile, 0), tr(Txt::MobileMode));
     set_text(lv_obj_get_child(g_pc, 0), tr(Txt::PcMode));
     set_text(g_title, tr(Txt::PcMode));
@@ -92,6 +93,7 @@ void on_ask_tap(lv_obj_t* obj) {
 
 void ask(bool ble) {
     g_ble = ble;
+    refresh();
     haptics_alert();
     shell_open_modal(g_ask, nullptr, on_ask_tap);
 }
@@ -121,6 +123,7 @@ void pc_view_ask() {
 void pc_view_begin() {
     g_ask = shell_add_modal();
     g_ask_title = make_label(g_ask, &font_mono_20, 88, false);
+    g_ask_link = make_label(g_ask, &font_mono_16, 122, true);
     g_mobile = make_key(g_ask, 0, 163, 230, 48, &font_mono_20);
     g_pc = make_key(g_ask, 0, 235, 230, 48, &font_mono_20);
 

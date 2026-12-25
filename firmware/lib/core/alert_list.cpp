@@ -1,6 +1,7 @@
 #include "alert_list.h"
 
 #include <ctype.h>
+#include <stdio.h>
 
 namespace {
 
@@ -9,6 +10,30 @@ std::string one_line(std::string s) {
         if (c == '\t' || c == '\n' || c == '\r') c = ' ';
     }
     return s;
+}
+
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+bool names_reminders(const std::string& source) {
+    const std::string s = lower(source);
+    return s.find("reminder") != std::string::npos || s.find("recordatorio") != std::string::npos;
+}
+
+// Nothing but a time: "18:04", "6:04 pm", "6:04 p. m.".
+bool is_time_of_day(const std::string& text) {
+    std::string s;
+    for (char c : lower(text)) {
+        if (c != ' ' && c != '.') s += c;
+    }
+    int hour = 0, minute = 0, end = 0;
+    if (s.empty() || !isdigit(static_cast<unsigned char>(s[0]))) return false;
+    if (sscanf(s.c_str(), "%2d:%2d%n", &hour, &minute, &end) != 2 || hour > 23 || minute > 59) return false;
+    if (!isdigit(static_cast<unsigned char>(s[end - 2]))) return false;  // minutes always have two digits
+    const std::string rest = s.substr(end);
+    return rest.empty() || rest == "am" || rest == "pm";
 }
 
 }  // namespace
@@ -51,8 +76,9 @@ void AlertList::parse(const std::string& text) {
     }
 }
 
-bool is_reminder(const std::string& source) {
-    std::string s = source;
-    for (char& c : s) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    return s.find("reminder") != std::string::npos || s.find("recordatorio") != std::string::npos;
+std::string reminder_text(const std::string& app, const std::string& title, const std::string& text) {
+    if (names_reminders(app) || names_reminders(title)) return text;
+    const std::string prefix = title + ": ";
+    if (app != "Message" || title.empty() || text.compare(0, prefix.size(), prefix) != 0) return "";
+    return is_time_of_day(text.substr(prefix.size())) ? title : "";
 }

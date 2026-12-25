@@ -23,5 +23,7 @@ private:
     std::vector<AlertItem> items_;
 };
 
-// Whether the alert comes from a reminders app, by its name in English or Spanish.
-bool is_reminder(const std::string& source);
+// What to write in REMINDERS for a phone alert, or "" if it is not a reminder. `text` is "title: body".
+// Recognised by a name with "reminder" or "recordatorio", or by the shape of a Samsung reminder: Chronos does
+// not name its app ("Message"), the title is the reminder and the body is only its time ("6:04 pm").
+std::string reminder_text(const std::string& app, const std::string& title, const std::string& text);

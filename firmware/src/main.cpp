@@ -128,9 +128,10 @@ void loop() {
         last_ms = now;
         last_frames = frames;
         const int mv = power_battery_mv();
-        Serial.printf("display=%s touch=%s haptics=%s knob=%s sd=%s bat=%dmV usb=%s wifi=%d time=%s fps=%u heap int=%u (min %u, block %u) psram=%u\n",
+        Serial.printf("display=%s touch=%s haptics=%s knob=%s sd=%s bat=%dmV usb=%s wifi=%d bt=%s time=%s fps=%u heap int=%u (min %u, block %u) psram=%u\n",
                       g_display_status, g_touch_status, g_haptics_status, g_knob_status, g_sd_status, mv,
-                      power_on_usb() ? "yes" : "no", (int)wifi_state(), clock_text().c_str(), (unsigned)fps,
+                      power_on_usb() ? "yes" : "no", (int)wifi_state(),
+                      bluetooth_summary(chronos_connected(), ble_pc_connected()).c_str(), clock_text().c_str(), (unsigned)fps,
                       (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                       (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
                       (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),

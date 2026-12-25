@@ -26,6 +26,8 @@ LCD* g_lcd = nullptr;
 BacklightPWM_LEDC* g_backlight = nullptr;
 lv_display_t* g_disp = nullptr;
 volatile uint8_t g_crt_strength = 0;
+CrtNoise g_noise;  // this frame's noise; only the LVGL task uses it
+uint16_t g_noise_color = 0;
 volatile uint8_t g_brightness = 100;
 volatile uint32_t g_frames = 0;
 bool g_lit = false;  // the backlight turns on after the first frame (avoids showing uninitialised GRAM)
@@ -40,11 +42,21 @@ void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
     const int w = lv_area_get_width(area);
     const int h = lv_area_get_height(area);
     uint16_t* px = reinterpret_cast<uint16_t*>(px_map);
+    static uint32_t rnd = esp_random() | 1;
+    crt_noise(px, w, h, area->y1, g_noise, g_noise_color, rnd);
     crt_scanlines(px, w, h, area->y1, g_crt_strength);
     lv_draw_sw_rgb565_swap(px_map, (uint32_t)w * h);  // the panel expects big-endian RGB565
     if (!g_lcd->drawBitmap(area->x1, area->y1, w, h, px_map)) {
         lv_display_flush_ready(disp);
     }
+}
+
+// The noise is added on flush: everything is repainted during a burst, and once more to clean it up.
+void noise_cb(lv_timer_t*) {
+    static CrtNoiseClock clock(esp_random());
+    const bool was = g_noise.active();
+    g_noise = clock.update(millis(), g_crt_strength);
+    if (was || g_noise.active()) lv_obj_invalidate(lv_screen_active());
 }
 
 void tick_cb(void*) { lv_tick_inc(kTickMs); }
@@ -132,6 +144,7 @@ bool display_begin() {
 }
 
 void display_start_ui_task() {
+    lv_timer_create(noise_cb, 40, nullptr);
     lv_refr_now(g_disp);  // first frame in the panel's GRAM before turning on the backlight
     g_lit = true;
     g_backlight->setBrightness(g_brightness);
@@ -147,6 +160,8 @@ void display_set_brightness(uint8_t pct) {
 }
 
 void display_set_crt(uint8_t strength) { g_crt_strength = strength; }
+
+void display_set_noise_color(lv_color_t c) { g_noise_color = lv_color_to_u16(c); }
 
 lv_display_t* display_get() { return g_disp; }
 

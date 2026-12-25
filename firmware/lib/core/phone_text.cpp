@@ -47,7 +47,7 @@ std::string clean_text(const std::string& utf8, int max_chars) {
     for (size_t i = 0; i < utf8.size();) {
         const uint32_t code = next_code(utf8, i);
         if (code == 0) continue;
-        if (code <= 0x20 || code == 0xA0) {
+        if (code <= 0x20 || code == 0xA0 || (code >= 0x2000 && code <= 0x200A) || code == 0x202F) {
             space = !out.empty();
             continue;
         }

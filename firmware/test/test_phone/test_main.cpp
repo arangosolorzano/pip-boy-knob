@@ -11,10 +11,11 @@ void tearDown() {}
 #define CLEAN(expected, in, max) TEST_ASSERT_EQUAL_STRING(expected, clean_text(in, max).c_str())
 
 void test_keeps_spanish() { CLEAN("¿Qué tal, señor?", "¿Qué tal, señor?", 50); }
-void test_drops_emoji_and_joins_spaces() { CLEAN("Hola tío", "Hola 😀👍 tío ❤️", 50); }
+void test_drops_emoji_and_joins_spaces() { CLEAN("Hola tío", "Hola 😀👍 tío ❤️", 50); CLEAN("6:04 pm", "6:04\xE2\x80\xAFpm", 50); }
 void test_maps_typographic_marks() { CLEAN("\"a\" 'b' - c... EUR", "“a” ‘b’ – c… €", 50); }
 void test_newlines_become_spaces() { CLEAN("a b c", "a\r\nb\n\n c", 50); }
 void test_cuts_by_characters() {
+    CLEAN("6:04 pm", "6:04\u202Fpm", 40);  // how Android writes a time
     CLEAN("ñññ..", "ñññññññ", 5);
     CLEAN("ñññññ", "ñññññ", 5);
 }

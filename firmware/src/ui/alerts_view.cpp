@@ -85,8 +85,9 @@ void alerts_view_begin() {
 void alerts_view_add(const PhoneAlert& alert) {
     if (alert.call) return;
     const AlertItem item = {clock_text(), alert.text, false};
-    if (is_reminder(alert.app) || is_reminder(alert.title)) {
-        g_reminders.add(item);
+    const std::string reminder = reminder_text(alert.app, alert.title, alert.text);
+    if (!reminder.empty()) {
+        g_reminders.add({item.time, reminder, false});
         save();
     }
     g_history.add(item);

@@ -48,11 +48,24 @@ void test_load_garbage() {
     l.parse("hola\n\n1\t10:00\n0\t10:00\tok\n");
     TEST_ASSERT_EQUAL(1, l.size());
 }
-void test_is_reminder() {
-    TEST_ASSERT_TRUE(is_reminder("Reminder"));
-    TEST_ASSERT_TRUE(is_reminder("RECORDATORIOS"));
-    TEST_ASSERT_FALSE(is_reminder("Instagram"));
-    TEST_ASSERT_FALSE(is_reminder(""));
+void test_reminder_by_name() {
+    TEST_ASSERT_EQUAL_STRING("milk", reminder_text("Reminder", "", "milk").c_str());
+    TEST_ASSERT_EQUAL_STRING("RECORDATORIOS: pan", reminder_text("Message", "RECORDATORIOS", "RECORDATORIOS: pan").c_str());
+    TEST_ASSERT_EQUAL_STRING("", reminder_text("Instagram", "ana", "ana: hi").c_str());
+    TEST_ASSERT_EQUAL_STRING("", reminder_text("", "", "").c_str());
+}
+// Chronos does not name the Samsung app: the title is the reminder and the body is only its time.
+void test_samsung_reminder_by_its_shape() {
+    for (const char* time : {"6:04pm", "6:04 pm", "18:04", "6:04 p. m.", "12:30 AM"}) {
+        TEST_ASSERT_EQUAL_STRING("Pay rent", reminder_text("Message", "Pay rent", std::string("Pay rent: ") + time).c_str());
+    }
+}
+void test_ordinary_messages_are_not_reminders() {
+    for (const char* body : {"see you at 6:04 pm", "6:04 pm ok?", "604", "6:4", "99:99", "", "pm"}) {
+        TEST_ASSERT_EQUAL_STRING("", reminder_text("Message", "Ana", std::string("Ana: ") + body).c_str());
+    }
+    TEST_ASSERT_EQUAL_STRING("", reminder_text("WhatsApp", "Ana", "Ana: 6:04 pm").c_str());  // a known app
+    TEST_ASSERT_EQUAL_STRING("", reminder_text("Message", "", "6:04 pm").c_str());
 }
 
 int main() {
@@ -62,6 +75,8 @@ int main() {
     RUN_TEST(test_toggle_ignores_bad_index);
     RUN_TEST(test_save_and_load);
     RUN_TEST(test_load_garbage);
-    RUN_TEST(test_is_reminder);
+    RUN_TEST(test_reminder_by_name);
+    RUN_TEST(test_samsung_reminder_by_its_shape);
+    RUN_TEST(test_ordinary_messages_are_not_reminders);
     return UNITY_END();
 }

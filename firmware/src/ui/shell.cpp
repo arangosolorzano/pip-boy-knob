@@ -86,7 +86,8 @@ lv_obj_t* make_box(lv_obj_t* parent, int w, int h) {
 }
 
 // The LEDs lean towards blue: green and amber are purer here than on screen.
-void apply_led_color() {
+void apply_theme_colors() {
+    display_set_noise_color(theme_colors().primary);
     leds_set_color(theme_current() == Theme::Green ? Rgb(0, 255, 20) : Rgb(255, 90, 0));
 }
 
@@ -161,7 +162,7 @@ void set_crt(int v) {
 void toggle_theme() {
     theme_apply(theme_current() == Theme::Green ? Theme::Amber : Theme::Green);
     refresh_header();  // the arc colours are embedded in the text
-    apply_led_color();
+    apply_theme_colors();
 }
 
 void cycle_lights(int steps) {
@@ -373,7 +374,7 @@ void shell_begin() {
     g_crt = prefs.crt;
     theme_apply(prefs.theme);
     leds_set_mode(prefs.lights);
-    apply_led_color();
+    apply_theme_colors();
     ThemeStyles& st = theme_styles();
     g_screen = lv_screen_active();
     lv_obj_add_style(g_screen, &st.screen, 0);
