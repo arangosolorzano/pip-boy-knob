@@ -19,6 +19,7 @@
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
 #include "ui/alerts_view.h"
+#include "ui/computer_view.h"
 #include "ui/health_view.h"
 #include "ui/pc_view.h"
 #include "ui/phone_view.h"
@@ -103,6 +104,7 @@ void setup() {
     if (!wifi_begin()) Serial.println("PIPBOY wifi task FAILED");
     update_status(nullptr);
     lv_timer_create(update_status, kStatusPeriodMs, nullptr);  // in the LVGL task
+    computer_view_begin();
     health_view_begin();
     weather_view_begin();
     weather_client_begin();

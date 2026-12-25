@@ -327,7 +327,7 @@ void build_example_pages() {
     add_list(TAB_STAT, Txt::Sys,
              {{Txt::SysDisplay, "OK"}, {Txt::SysKnob, "OK"}, {Txt::SysHaptics, "OK"}, {Txt::SysSd, "-"},
               {Txt::SysWifi, "-"}, {Txt::SysBluetooth, "-"}, {Txt::SysMic, "OK"}, {Txt::SysAudio, "OK"},
-              {Txt::SysLights, "-"}, {Txt::SysAida, tr(Txt::Pending)}});
+              {Txt::SysLights, "-"}, {Txt::Computer, "NO"}});
 }
 
 void apply_event(NavEvent ev) {
@@ -450,7 +450,6 @@ void shell_toast(const char* title, const char* body, uint32_t ms) {
 void shell_set_language(Lang l) {
     set_language(l);
     for (const TrLabel& t : g_tr_labels) lv_label_set_text_static(t.label, tr(t.id));
-    shell_set_sys(SYS_AIDA, tr(Txt::Pending));
     refresh_header();
     refresh_panel();
 }

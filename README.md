@@ -27,7 +27,7 @@ All images are real screenshots taken from the device over USB.
 
 | Tab | What it does |
 |---|---|
-| **STAT** | Status of every part of the board; tap to test the microphone and sound |
+| **STAT** | Status of every part of the board, with microphone and sound tests; load, memory, temperature and network of your PC |
 | **HEALTH** | Water, coffee and beer counters, with a chart of the last 7 days |
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | History of phone notifications, including reminders when they go off |
@@ -94,6 +94,8 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **4. Connect the phone.** Install the [Chronos](https://chronos.ke/) app on Android, look for `PIPBOY-KNOB` and type the code shown on the knob.
 
+**5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
+
 ### Tests
 
 The logic that does not depend on hardware is tested on the PC. This needs a C++ compiler such as GCC.
@@ -101,6 +103,7 @@ The logic that does not depend on hardware is tested on the PC. This needs a C++
 ```sh
 cd firmware
 pio test -e native
+python -m unittest discover ../pc
 ```
 
 Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to avoid full rebuilds.
@@ -108,6 +111,7 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 ## Privacy
 
 - Phone data is only accepted after pairing with the code.
+- The PC's figures are sent unencrypted, and only inside the local network.
 - Notification texts never go to the serial log. The history lives in memory and is lost on power-off.
 - After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
 
@@ -120,6 +124,7 @@ firmware/src/net    Wi-Fi and time
 firmware/src/phone  Bluetooth link with the phone
 firmware/src/ui     interface, themes and fonts
 firmware/tools      setup wizard, remote control, screenshots
+pc                  Windows program that sends the PC's figures
 docs                design, hardware notes, configuration templates
 ```
 

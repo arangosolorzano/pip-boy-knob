@@ -66,7 +66,7 @@ Planned, not started.
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |
 | AI terminal | Planned |
-| PC statistics screen (AIDA64) | Planned |
+| PC statistics screen | Working: load, memory, GPU temperature, network. CPU temperature and graphs planned |
 | Internet radio | Working: MP3 over plain HTTP, three stations in `lib/core/stations.h` |
 | Music from the SD card | Planned |
 | Own Android app | Planned |

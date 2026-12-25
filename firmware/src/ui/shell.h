@@ -9,7 +9,7 @@
 
 enum ShellTab { TAB_STAT, TAB_HEALTH, TAB_WEATHER, TAB_ALERTS, TAB_MAP, TAB_RADIO, TAB_COUNT };
 // STAT > SYSTEM rows, in display order.
-enum SysRow { SYS_DISPLAY, SYS_KNOB, SYS_HAPTICS, SYS_SD, SYS_WIFI, SYS_BLUETOOTH, SYS_MIC, SYS_AUDIO, SYS_LIGHTS, SYS_AIDA };
+enum SysRow { SYS_DISPLAY, SYS_KNOB, SYS_HAPTICS, SYS_SD, SYS_WIFI, SYS_BLUETOOTH, SYS_MIC, SYS_AUDIO, SYS_LIGHTS, SYS_COMPUTER };
 
 void shell_begin();  // builds the UI and hooks into gestures and knob
 void shell_set_language(Lang l);  // changes the language and repaints the shell texts

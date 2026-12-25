@@ -14,6 +14,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - Phone notifications, Google Maps directions, music title and controls, volume with the knob.
 - Weather over Wi-Fi from Open-Meteo, with the place name from `settings.txt` and CLEAR instead of SUNNY at night. It wins over the forecast from the phone.
 - Internet radio in RADIO › STATIONS: [three stations](firmware/lib/core/stations.h), song title and volume with the knob. The user listened to all three: clear. Megaton went silent for a second every 11; its port 80 address fixed it (100 s measured with a full buffer), still to be confirmed by ear.
+- STAT › COMPUTER: figures sent once per second by [pipboy_pc.py](pc/pipboy_pc.py) over UDP. It broadcasts until the knob answers, then talks only to it. The format is in [pc_stats.h](firmware/lib/core/pc_stats.h).
 - HEALTH counters and weekly chart; interface in English and Spanish.
 
 - PC mode over USB and over Bluetooth: volume, mute, media keys and EXIT. Over Bluetooth the phone and the PC stay connected together.
@@ -42,9 +43,10 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 2. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
 3. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
 4. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-5. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos. Bluetooth headphones cannot connect to this knob: the board is a JC3636K718 with a single ESP32-S3, which has no Bluetooth Classic (see docs/hardware-notes.md).
+5. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs, and playing the radio on the PC, chosen from the knob, to hear it on the user's Bluetooth headphones. No AIDA64: it is paid.
+6. **Our own Android app** to replace Chronos. Bluetooth headphones cannot connect to this knob: the board is a JC3636K718 with a single ESP32-S3, which has no Bluetooth Classic (see docs/hardware-notes.md).
 
-Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network, the exact number of LEDs (12 assumed).
+Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
 
 ## Decisions already taken
 

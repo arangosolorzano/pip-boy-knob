@@ -35,7 +35,10 @@ enum class Lang { En, Es, Count };
     X(SysDisplay, "DISPLAY", "PANTALLA") X(SysKnob, "KNOB", "PERILLA") X(SysHaptics, "VIBRATION", "VIBRACIÓN") \
     X(SysSd, "SD CARD", "TARJETA SD") X(SysWifi, "WI-FI", "WI-FI") X(SysBluetooth, "BLUETOOTH", "BLUETOOTH") \
     X(SysMic, "MICROPHONE", "MICRÓFONO") X(SysAudio, "AUDIO", "AUDIO") X(SysLights, "RGB LIGHTS", "LUCES RGB") \
-    X(SysAida, "AIDA64 (PC)", "AIDA64 (PC)") X(Pending, "SOON", "PEND.") \
+    X(Computer, "COMPUTER", "EQUIPO") \
+    X(NoComputer, "NO COMPUTER DATA", "SIN DATOS DEL PC") \
+    X(NoComputerHint, "Open Pip-Boy PC on your computer", "Abre Pip-Boy PC en tu equipo") \
+    X(NetDown, "DOWN", "BAJA") X(NetUp, "UP", "SUBE") \
     /* RADIO */ \
     X(TapStation, "TAP = PLAY / STOP", "TOCA = OÍR / PARAR") X(Tuning, "TUNING", "SINTONIZANDO") \
     X(NoWifi, "NO WI-FI", "SIN WI-FI") \
