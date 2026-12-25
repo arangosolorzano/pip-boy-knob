@@ -69,6 +69,8 @@ void poll_cb(lv_timer_t*) {
             case 'm': shell_on_gesture(Gesture::Tap, 180, 187); break;  // THEME in the panel
             case 'e': shell_on_gesture(Gesture::Tap, 180, 292); break;  // EXIT in PC mode
             case 'g': shell_on_gesture(Gesture::Tap, 180, 223); break;  // LIGHTS in the panel
+            case 'i': shell_on_gesture(Gesture::Tap, 180, 111); break;  // first row of a page
+            case 'j': shell_on_gesture(Gesture::Tap, 180, 147); break;  // second one; 'm' taps the third
             case 'x': leds_test_pattern(); break;
             case 'k': ble_pc_toggle_service(); break;
             case 'a': audio_test_beeps(); break;

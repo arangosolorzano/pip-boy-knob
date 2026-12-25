@@ -561,12 +561,6 @@ void shell_set_row_tap_cb(int tab, int s, void (*cb)(int)) {
     if (shell_subtab_content(tab, s)) g_pages[tab][s].row_tap = cb;
 }
 
-void shell_add_stations() {
-    add_list(TAB_RADIO, Txt::Stations,
-             {{Txt::WastelandWave, "88.1"}, {Txt::WorkshopRadio, "94.7"}, {Txt::Signal101, "101.3"}});
-    select_row(g_pages[TAB_RADIO][g_nav.subtab_count(TAB_RADIO) - 1], 0);
-}
-
 void shell_set_sys_tap_cb(void (*cb)(SysRow)) { g_sys_tap_cb = cb; }
 void shell_set_status_tap_cb(void (*cb)()) { g_status_tap_cb = cb; }
 

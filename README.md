@@ -32,7 +32,7 @@ All images are real screenshots taken from the device over USB.
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
-| **RADIO** | Phone music: title, previous, play/pause, next, and volume with the knob |
+| **RADIO** | Phone music with title, media keys and volume; and three internet stations over Wi-Fi, through the headphone output |
 
 It also has:
 
@@ -43,7 +43,7 @@ It also has:
 - Bluetooth pairing protected by a 6-digit code shown on the knob.
 - Wi-Fi setup over the USB cable or from the SD card, and automatic time.
 
-**Not working yet:** step counting has no data source, and the radio stations are samples. MAP needs the phone, because the board has no GPS.
+**Not working yet:** step counting has no data source. MAP needs the phone, because the board has no GPS.
 
 ## Controls
 
@@ -127,7 +127,8 @@ docs                design, hardware notes, configuration templates
 
 ## Credits and legal
 
-- [LVGL](https://lvgl.io/), [ESP32_Display_Panel](https://github.com/esp-arduino-libs/ESP32_Display_Panel), [ChronosESP32](https://github.com/fbiego/chronos-esp32) and [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino).
+- [LVGL](https://lvgl.io/), [ESP32_Display_Panel](https://github.com/esp-arduino-libs/ESP32_Display_Panel), [ChronosESP32](https://github.com/fbiego/chronos-esp32), [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) and [microMP3](https://github.com/esphome-libs/micro-mp3).
+- Radio stations: [Megaton Cafe Radio](http://www.megatoncaferadio.com/), [Radio Swiss Jazz](https://www.radioswissjazz.ch/) and [SomaFM Deep Space One](https://somafm.com/deepspaceone/). They belong to their owners; SomaFM lives on listener donations.
 - Roboto Mono and Roboto Condensed under the SIL Open Font License 1.1, included in [firmware/src/ui/fonts](firmware/src/ui/fonts).
 - The screen's initialisation sequence comes from the manufacturer's demo.
 

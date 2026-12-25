@@ -137,12 +137,12 @@ void test_noise_is_occasional_and_irregular() {
         }
         was = active;
     }
-    TEST_ASSERT_GREATER_THAN(30, bursts);
-    TEST_ASSERT_LESS_THAN(150, bursts);
-    TEST_ASSERT_LESS_THAN(1000, longest);
-    TEST_ASSERT_GREATER_THAN(2900, shortest_gap);
+    TEST_ASSERT_GREATER_THAN(70, bursts);
+    TEST_ASSERT_LESS_THAN(200, bursts);
+    TEST_ASSERT_LESS_THAN(1100, longest);
+    TEST_ASSERT_GREATER_THAN(1900, shortest_gap);
     TEST_ASSERT_GREATER_THAN(shortest_gap * 2, longest_gap);
-    TEST_ASSERT_LESS_THAN(600000 / 33 / 10, on);  // under 10% of the time
+    TEST_ASSERT_LESS_THAN(600000 / 33 * 15 / 100, on);  // under 15% of the time
 }
 void test_crt_at_zero_turns_the_noise_off() {
     CrtNoiseClock clock(1234);

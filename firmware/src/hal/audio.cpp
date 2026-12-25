@@ -28,13 +28,15 @@ enum Job : uint32_t { JOB_BEEPS = 1, JOB_MIC = 2 };
 TaskHandle_t g_task = nullptr;
 std::atomic<AudioState> g_state{AudioState::Idle};
 i2s_chan_handle_t g_tx = nullptr;
+SemaphoreHandle_t g_output = nullptr;  // taken while the output is open
 
-bool open_output() {
+bool start_output(int rate) {
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);  // PDM only exists on I2S0
     chan.auto_clear = true;  // silence when no data arrives
+    chan.dma_desc_num = 8;  // 40 ms at 48 kHz: enough to ride out the other tasks
     if (i2s_new_channel(&chan, &g_tx, nullptr) != ESP_OK) return false;
     i2s_std_config_t cfg = {};
-    cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(kOutRate);
+    cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(static_cast<uint32_t>(rate));
     cfg.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
     cfg.gpio_cfg.mclk = I2S_GPIO_UNUSED;
     cfg.gpio_cfg.bclk = static_cast<gpio_num_t>(pins::I2S_BCK);
@@ -47,11 +49,19 @@ bool open_output() {
     return false;
 }
 
+bool open_output(int rate = kOutRate) {
+    if (xSemaphoreTake(g_output, pdMS_TO_TICKS(2000)) != pdTRUE) return false;
+    if (start_output(rate)) return true;
+    xSemaphoreGive(g_output);
+    return false;
+}
+
 void close_output() {
     i2s_channel_disable(g_tx);
     i2s_del_channel(g_tx);
     g_tx = nullptr;
     pinMode(pins::I2S_SWITCH, INPUT);  // as at boot
+    xSemaphoreGive(g_output);
 }
 
 // Writes n stereo frames; sample(i) gives sample i.
@@ -165,7 +175,26 @@ void request(Job job) {
 
 }  // namespace
 
-bool audio_begin() { return xTaskCreatePinnedToCore(audio_task, "audio", 4096, nullptr, 3, &g_task, 0) == pdPASS; }
+bool audio_out_open(int rate_hz) {
+    if (!open_output(rate_hz)) return false;
+    select_dac();
+    return true;
+}
+void audio_out_write(const int16_t* stereo, int frames) {
+    size_t written = 0;
+    i2s_channel_write(g_tx, stereo, frames * 4, &written, 1000);
+}
+void audio_out_close() {
+    silence(100);
+    close_output();
+}
+
+bool audio_begin() {
+    g_output = xSemaphoreCreateBinary();
+    if (!g_output) return false;
+    xSemaphoreGive(g_output);
+    return xTaskCreatePinnedToCore(audio_task, "audio", 4096, nullptr, 3, &g_task, 0) == pdPASS;
+}
 void audio_test_beeps() { request(JOB_BEEPS); }
 void audio_test_mic() { request(JOB_MIC); }
 AudioState audio_state() { return g_state; }

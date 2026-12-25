@@ -85,14 +85,14 @@ CrtNoise CrtNoiseClock::update(uint32_t now, uint8_t strength) {
     }
     if (static_cast<int32_t>(now - change_ms_) >= 0) {
         on_ = !on_;
-        change_ms_ = now + (on_ ? random(120, 700) : random(3000, 15000));
+        change_ms_ = now + (on_ ? random(150, 1000) : random(2000, 9000));
         const int kind = random(0, 9);  // mostly plain grain: the others stand out more
         kind_ = kind < 5 ? Kind::Grain : kind < 8 ? Kind::Tear : Kind::Roll;
         band_y_ = random(20, 300);
         band_h_ = kind_ == Kind::Tear ? random(6, 24) : random(24, 60);
     }
     if (!on_ || strength == 0) return n;
-    const int level = strength * random(60, 100) / 100;  // flickers from frame to frame
+    const int level = strength * random(75, 125) / 100;  // flickers from frame to frame
     n.grain = static_cast<uint8_t>(1 + level / (kind_ == Kind::Grain ? 1 : 3));
     if (kind_ == Kind::Grain) return n;
     if (kind_ == Kind::Roll) band_y_ -= 9;  // the band climbs, like a picture out of sync

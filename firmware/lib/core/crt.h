@@ -23,7 +23,7 @@ struct CrtSweep {
 };
 CrtSweep crt_next_sweep(uint32_t& rnd);
 
-// Decides when there is noise: short bursts of three kinds, at irregular intervals of 3 to 15 seconds.
+// Decides when there is noise: short bursts of three kinds, at irregular intervals of 2 to 9 seconds.
 class CrtNoiseClock {
 public:
     explicit CrtNoiseClock(uint32_t seed) : rnd_(seed | 1) {}

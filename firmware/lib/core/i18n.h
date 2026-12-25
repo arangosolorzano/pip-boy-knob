@@ -37,8 +37,8 @@ enum class Lang { En, Es, Count };
     X(SysMic, "MICROPHONE", "MICRÓFONO") X(SysAudio, "AUDIO", "AUDIO") X(SysLights, "RGB LIGHTS", "LUCES RGB") \
     X(SysAida, "AIDA64 (PC)", "AIDA64 (PC)") X(Pending, "SOON", "PEND.") \
     /* RADIO */ \
-    X(WastelandWave, "BARREN WAVE", "ONDA YERMA") X(WorkshopRadio, "WORKSHOP RADIO", "RADIO TALLER") \
-    X(Signal101, "SIGNAL 101", "SEÑAL 101") \
+    X(TapStation, "TAP = PLAY / STOP", "TOCA = OÍR / PARAR") X(Tuning, "TUNING", "SINTONIZANDO") \
+    X(NoWifi, "NO WI-FI", "SIN WI-FI") \
     /* Quick panel */ \
     X(Settings, "SETTINGS", "AJUSTES") X(Brightness, "BRIGHTNESS", "BRILLO") X(Crt, "CRT", "CRT") \
     X(ThemeName, "THEME", "TEMA") X(Lights, "LIGHTS", "LUCES") X(Language, "LANGUAGE", "IDIOMA") \

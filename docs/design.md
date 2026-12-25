@@ -67,6 +67,7 @@ Planned, not started.
 | PC mode over Bluetooth | Done |
 | AI terminal | Planned |
 | PC statistics screen (AIDA64) | Planned |
-| Music from the SD card and internet radio | Planned; the stations shown now are samples |
+| Internet radio | Working: MP3 over plain HTTP, three stations in `lib/core/stations.h` |
+| Music from the SD card | Planned |
 | Own Android app | Planned |
 | Bluetooth audio on the second chip | Planned |

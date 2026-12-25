@@ -14,6 +14,7 @@
 #include "hal/storage.h"
 #include "hal/touch.h"
 #include "hal/usb_pc.h"
+#include "net/radio_player.h"
 #include "net/weather_client.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
@@ -21,6 +22,7 @@
 #include "ui/health_view.h"
 #include "ui/pc_view.h"
 #include "ui/phone_view.h"
+#include "ui/radio_view.h"
 #include "ui/shell.h"
 #include "ui/weather_view.h"
 
@@ -57,6 +59,7 @@ void update_status(lv_timer_t*) {
 }
 
 void on_sys_tap(SysRow row) {
+    if (row == SYS_AUDIO || row == SYS_MIC) radio_stop();  // the tests need the headphone output
     if (row == SYS_AUDIO) audio_test_beeps();
     if (row == SYS_MIC) audio_test_mic();
     if (row == SYS_BLUETOOTH) pc_view_ask();
@@ -105,10 +108,11 @@ void setup() {
     weather_client_begin();
     alerts_view_begin();
     phone_view_begin();
-    shell_add_stations();
+    radio_view_begin();
     pc_view_begin();
     chronos_begin("PIPBOY-KNOB");
     if (!audio_begin()) Serial.println("PIPBOY audio task FAILED");
+    radio_begin();  // after the audio, which owns the output
     shell_set_sys_tap_cb(on_sys_tap);
     shell_set_status_tap_cb(pc_view_ask);
     lv_timer_create(show_audio_state, 100, nullptr);
