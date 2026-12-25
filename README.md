@@ -32,7 +32,7 @@ All images are real screenshots taken from the device over USB.
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
-| **RADIO** | Phone music with title, media keys and volume; and three internet stations over Wi-Fi, through the headphone output |
+| **RADIO** | Phone music with title, media keys and volume; and three internet stations over Wi-Fi, through the speaker or the headphone output |
 
 It also has:
 
@@ -59,7 +59,7 @@ It also has:
 
 - ESP32-S3R8: two cores at 240 MHz, 8 MB PSRAM, 16 MB flash, Wi-Fi and Bluetooth LE
 - 360×360 round LCD (ST77916) with capacitive touch (CST816)
-- Rotary knob, vibration motor (DRV2605), microphone, 3.5 mm headphone output
+- Rotary knob, vibration motor (DRV2605), microphone, speaker, 3.5 mm headphone output
 - microSD slot, LiPo battery connector, RGB LED strip
 
 > [!IMPORTANT]

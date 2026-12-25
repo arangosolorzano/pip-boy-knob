@@ -8,7 +8,7 @@ Read this first when resuming work. Keep it short: update "Where we are" and "Ne
 
 The knob boots into the shell and works with the phone. Confirmed by hand on the real board:
 
-- Screen, touch, knob with vibration, SD card, battery level, RGB strip, headphone output and microphone.
+- Screen, touch, knob with vibration, SD card, battery level, RGB strip (13 LEDs), speaker, headphone output and microphone.
 - Wi-Fi from `wifi.txt`, clock over NTP, settings kept after power-off.
 - Bluetooth pairing with a 6-digit code and reconnection without it.
 - Phone notifications, Google Maps directions, music title and controls, volume with the knob.

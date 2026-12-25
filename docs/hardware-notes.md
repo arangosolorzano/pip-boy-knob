@@ -13,7 +13,7 @@ Unit: Waveshare ESP32-S3-Knob-Touch-LCD-1.8, the same board as the Guition JC363
 | Knob | 1 clockwise, 2 counterclockwise | two switches, active low |
 | microSD, 4-bit SDMMC | CLK 39, CMD 38, D0 40, D1 41, D2 48, D3 47 | 20 MHz |
 | PCM5100A DAC, I2S | BCK 3, WS 45, DOUT 42 | no MCLK |
-| Speaker amplifier NS4150B, enable | 46 | high turns it on; whether a speaker is fitted is not checked yet |
+| Speaker amplifier NS4150B, enable | 46 | high turns it on; the speaker is fitted and sounds clear |
 | PDM microphone | CLK 5, DATA 4 | |
 | Battery ADC | 6 | 1:2 divider |
 | WS2812 strip | 0 | 13 LEDs in the schematic |
