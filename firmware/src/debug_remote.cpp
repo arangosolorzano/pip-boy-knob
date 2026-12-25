@@ -55,6 +55,14 @@ void receive_config() {
     Serial.printf("\n[remote] config %s\n", ok ? "OK" : "FAILED");
 }
 
+// "D<folder>\n": deletes a folder from the root of the SD card.
+void remove_card_folder() {
+    Serial.setTimeout(1000);
+    const String name = Serial.readStringUntil('\n');
+    const bool ok = storage_remove_folder(name.c_str());
+    Serial.printf("\n[remote] delete %s %s\n", name.c_str(), ok ? "OK" : "FAILED");
+}
+
 void poll_cb(lv_timer_t*) {
     while (Serial.available()) {
         switch (Serial.read()) {
@@ -79,6 +87,8 @@ void poll_cb(lv_timer_t*) {
             case '-': shell_on_knob(-1); break;
             case 'n': shell_toast("NOTICE", "Test message: áéíóú ñ ¿? ¡!", 3000); break;
             case 'p': send_snapshot(); break;
+            case 'f': storage_log_files(); break;
+            case 'D': remove_card_folder(); break;
             case 'W': receive_config(); break;
             default: break;
         }

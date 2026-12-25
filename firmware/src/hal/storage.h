@@ -16,5 +16,11 @@ bool storage_remove(const char* path);
 // Writes the card type, capacity, used space and root listing to Serial.
 void storage_log_info();
 
+// Writes every file on the card to Serial, with its size, and the total.
+void storage_log_files();
+
+// Deletes a folder of the root with everything in it. Refuses /pipboy (see card_folder.h).
+bool storage_remove_folder(const char* name);
+
 // Short summary for the screen, e.g. "SDHC 29.7 GB" or "NO CARD".
 String storage_summary();

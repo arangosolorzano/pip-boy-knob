@@ -3,6 +3,7 @@
 #include <FS.h>
 #include <SD_MMC.h>
 
+#include "card_folder.h"
 #include "pins.h"
 
 namespace {
@@ -21,6 +22,43 @@ const char* card_type_name(sdcard_type_t t) {
 }
 
 double to_gb(uint64_t bytes) { return static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0); }
+
+constexpr int kMaxDepth = 5;  // limits the stack used by the two functions below
+
+void log_files(const String& dir, int depth, uint32_t& files, uint64_t& bytes) {
+    File d = SD_MMC.open(dir.length() ? dir : String("/"));
+    for (File e = d.openNextFile(); e; e = d.openNextFile()) {
+        const String path = dir + "/" + e.name();
+        const bool folder = e.isDirectory();
+        const size_t size = folder ? 0 : e.size();
+        e.close();
+        if (folder) {
+            Serial.printf("[sd] D %s\n", path.c_str());
+            if (depth < kMaxDepth) log_files(path, depth + 1, files, bytes);
+            else Serial.println("[sd] too deep, not listed");
+            continue;
+        }
+        Serial.printf("[sd] F %u %s\n", (unsigned)size, path.c_str());
+        ++files;
+        bytes += size;
+    }
+}
+
+bool remove_tree(const String& dir, int depth) {
+    if (depth > kMaxDepth) return false;
+    for (;;) {
+        // Opened again each time: deleting while walking a folder can skip entries.
+        File d = SD_MMC.open(dir);
+        File e = d.openNextFile();
+        if (!e) break;
+        const String path = dir + "/" + e.name();
+        const bool folder = e.isDirectory();
+        e.close();
+        d.close();
+        if (!(folder ? remove_tree(path, depth + 1) : SD_MMC.remove(path))) return false;
+    }
+    return SD_MMC.rmdir(dir);
+}
 
 }  // namespace
 
@@ -94,6 +132,27 @@ void storage_log_info() {
     }
     root.close();
     Serial.printf("[sd] %d entries in /\n", n);
+}
+
+void storage_log_files() {
+    if (!g_ok) {
+        Serial.println("[sd] card=NONE");
+        return;
+    }
+    uint32_t files = 0;
+    uint64_t bytes = 0;
+    log_files("", 0, files, bytes);
+    Serial.printf("[sd] files=%u bytes=%llu used=%llu total=%llu\n", (unsigned)files, bytes, SD_MMC.usedBytes(),
+                  SD_MMC.totalBytes());
+}
+
+bool storage_remove_folder(const char* name) {
+    if (!g_ok || !card_folder_deletable(name)) return false;
+    const String dir = String("/") + name;
+    File d = SD_MMC.open(dir);
+    const bool folder = d && d.isDirectory();
+    d.close();
+    return folder && remove_tree(dir, 0);
 }
 
 String storage_summary() {
