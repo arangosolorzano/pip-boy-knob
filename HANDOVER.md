@@ -15,6 +15,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - Weather over Wi-Fi from Open-Meteo, with the place name from `settings.txt` and CLEAR instead of SUNNY at night. It wins over the forecast from the phone.
 - Internet radio in RADIO › STATIONS: [three stations](firmware/lib/core/stations.h), song title and volume with the knob. The user listened to all three: clear. Megaton went silent for a second every 11; its port 80 address fixed it (100 s measured with a full buffer), still to be confirmed by ear.
 - STAT › COMPUTER: figures sent once per second by [pipboy_pc.py](pc/pipboy_pc.py) over UDP. It broadcasts until the knob answers, then talks only to it. The format is in [pc_stats.h](firmware/lib/core/pc_stats.h).
+- SD card emptied of the manufacturer's files on 2026-12-25: about 499 MB free, only `/pipboy` and a Windows folder left. The PC keeps most of the originals in `JC3636K518CN_knob_EN/TF Card` (not in Git).
 - HEALTH counters and weekly chart; interface in English and Spanish.
 
 - PC mode over USB and over Bluetooth: volume, mute, media keys and EXIT. Over Bluetooth the phone and the PC stay connected together.
@@ -39,12 +40,21 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 
 ## Next steps, in order
 
-1. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
-2. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
-3. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
-4. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-5. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs, and playing the radio on the PC, chosen from the knob, to hear it on the user's Bluetooth headphones. No AIDA64: it is paid.
-6. **Our own Android app** to replace Chronos. Bluetooth headphones cannot connect to this knob: the board is a JC3636K718 with a single ESP32-S3, which has no Bluetooth Classic (see docs/hardware-notes.md).
+1. **Beats Solo 4 connected straight to the knob: test ready, needs the headphones.** softbr-a2dp (Bluetooth Classic audio done in software) is built and written in the second program slot. On 2026-12-25 it started on this board and scanned, finding 0 devices because no headphones were in pairing mode. Sound is not proven yet.
+   1. Run `slot-app1.ps1` (folder below). The screen stays dark: this test only makes sound.
+   2. Put the Beats in pairing mode next to the knob. It only connects to devices with "Beats" in the name.
+   3. Read the log with `serial_read.py 60`. Good signs: `state: streaming`, `dropped` and `underruns` not growing, and a clean 440 Hz tone.
+   4. Run `slot-app0.ps1` to return to the Pip-Boy, whatever the result.
+   - If the tone is clean, next is the radio with Wi-Fi on. The library takes over the whole Bluetooth radio, so headphones would mean a separate mode without phone or PC. It is AGPL-3.0, which matters because this repo is public.
+   - If it fails: a small Bluetooth transmitter on the 3.5 mm output, or the cable of the Beats. Then update the "not possible" lines in docs/design.md and docs/hardware-notes.md with the result.
+2. **Fix the upload address of the boot mark** (see Traps), before the RESET option and any use of the second slot in the real firmware. The usual layout is `nvs` 0x9000 size 0x5000 and `otadata` 0xE000; moving it may lose the saved Wi-Fi and pairings, so warn the user first.
+3. **RESET in SETTINGS**, so a factory reset gives our program: clear Wi-Fi, pairings and preferences. Proposed with it: a rescue copy of the Pip-Boy in the second program slot, which the headphones test is using now. Decide after step 1.
+4. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
+5. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
+6. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
+7. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
+8. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
+9. **Our own Android app** to replace Chronos.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
 
@@ -59,7 +69,20 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 - On connecting to a PC, the knob asks for mobile or PC mode.
 - Notification contents never go to the serial log, only their length. Wi-Fi passwords are typed into the setup tool, never shared elsewhere.
 
+## Local files, not in Git
+
+In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
+
+- `backup\knob-pipboy-flash-2026-12-25.bin`: the knob's whole 16 MB flash. **It holds the Wi-Fi password: never publish it.**
+- `beats\`: the headphones test project, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts.
+- `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp.
+
+The test is built with `python -m platformio run` in `beats\`, with `PLATFORMIO_CORE_DIR` set to `%USERPROFILE%\.pio-idf` so its tools never mix with ours. `platform_packages` pins ESP-IDF 5.5.5; without it PlatformIO brings 6.1, which the library is not tested with.
+
 ## Traps
+
+- **Boot mark:** the program that starts is chosen at 0xF000. Restoring the bytes that were there before the test did not bring the Pip-Boy back; `slot-app0.ps1` writes a clear mark. If the knob starts dark after a test, run it.
+- **Every firmware upload writes `boot_app0.bin` (8 KB) at 0xE000, but [our table](firmware/partitions_16mb.csv) has `otadata` at 0xF000.** So it overwrites the last page of `nvs` (settings, Wi-Fi, pairings) and spoils the boot mark. While the headphones test is in the second slot, expect the knob to start the test after an upload: run `slot-app0.ps1`.
 
 - **Pins:** the only valid source is [pins.h](firmware/lib/core/pins.h). The published V1/V2 schematics do not match this board.
 - **Upload from PowerShell, not Git Bash.** From Git Bash it hung halfway and left a black screen; uploading again fixes it.
@@ -88,6 +111,8 @@ Drive the UI and take screenshots over USB (keys are listed in [debug_remote.cpp
 ```powershell
 & "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" firmware\tools\remote.py l "shot:capture.png" fps:16
 ```
+
+`remote.py f` lists every file on the SD card. `D<folder>` plus a newline deletes a folder of its root, except `/pipboy`.
 
 Read the log without resetting the board. A healthy line looks like `display=OK touch=OK ... fps=62 heap int=47000`:
 
