@@ -30,13 +30,13 @@ All images are real screenshots taken from the device over USB.
 | **STAT** | Status of every part of the board; tap to test the microphone and sound |
 | **HEALTH** | Water, coffee and beer counters, with a chart of the last 7 days |
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
-| **ALERTS** | Reminders you can tick off, and a history of phone notifications |
+| **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
 | **RADIO** | Phone music: title, previous, play/pause, next, and volume with the knob |
 
 It also has:
 
-- Green and amber themes, with adjustable brightness and scanlines.
+- Green and amber themes, with adjustable brightness, scanlines and occasional old TV noise.
 - An RGB side strip that follows the theme: solid, pulse or sweep.
 - English and Spanish interface, English by default.
 - PC mode over USB or Bluetooth: the knob becomes a volume and media remote for the computer. Over Bluetooth the phone stays connected too.
@@ -108,7 +108,7 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 ## Privacy
 
 - Phone data is only accepted after pairing with the code.
-- Notification texts never go to the serial log. The history lives in memory and is lost on power-off; only reminders are stored.
+- Notification texts never go to the serial log. The history lives in memory and is lost on power-off.
 - After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
 
 ## Project layout

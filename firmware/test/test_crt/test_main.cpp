@@ -149,6 +149,28 @@ void test_crt_at_zero_turns_the_noise_off() {
     for (uint32_t t = 0; t < 120000; t += 33) TEST_ASSERT_FALSE(clock.update(t, 0).active());
 }
 
+// The bright line that crosses the screen from top to bottom.
+void test_sweep_is_irregular_but_moderate() {
+    uint32_t rnd = 77;
+    bool height_seen[16] = {};
+    int heights = 0;
+    uint32_t min_pause = UINT32_MAX, max_pause = 0, min_time = UINT32_MAX, max_time = 0;
+    for (int i = 0; i < 500; ++i) {
+        const CrtSweep s = crt_next_sweep(rnd);
+        TEST_ASSERT_TRUE(s.height >= 2 && s.height <= 10);
+        heights += !height_seen[s.height];
+        height_seen[s.height] = true;
+        if (s.pause_ms < min_pause) min_pause = s.pause_ms;
+        if (s.pause_ms > max_pause) max_pause = s.pause_ms;
+        if (s.travel_ms < min_time) min_time = s.travel_ms;
+        if (s.travel_ms > max_time) max_time = s.travel_ms;
+    }
+    TEST_ASSERT_EQUAL(9, heights);
+    TEST_ASSERT_TRUE(min_pause >= 4000 && min_pause < 6000);
+    TEST_ASSERT_TRUE(max_pause <= 20000 && max_pause > 18000);
+    TEST_ASSERT_TRUE(min_time >= 1800 && max_time <= 4500 && max_time > 2 * min_time);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_even_rows_untouched);
@@ -162,5 +184,6 @@ int main(int, char**) {
     RUN_TEST(test_band_shifts_the_picture);
     RUN_TEST(test_noise_is_occasional_and_irregular);
     RUN_TEST(test_crt_at_zero_turns_the_noise_off);
+    RUN_TEST(test_sweep_is_irregular_but_moderate);
     return UNITY_END();
 }

@@ -12,8 +12,8 @@ enum class Lang { En, Es, Count };
     X(Nav, "NAV", "RUTA") X(Stations, "STATIONS", "EMISORAS") X(Phone, "PHONE", "MÓVIL") \
     X(TabHealth, "HEALTH", "SALUD") X(TabWeather, "WEATHER", "CLIMA") X(TabAlerts, "ALERTS", "AVISOS") \
     X(Today, "TODAY", "HOY") X(Week, "WEEK", "SEMANA") X(Now, "NOW", "AHORA") X(Forecast, "FORECAST", "PREVISIÓN") \
-    X(Reminders, "REMINDERS", "RECORDATORIOS") X(History, "HISTORY", "HISTORIAL") \
-    X(NoReminders, "NO REMINDERS", "NADA PENDIENTE") X(NoAlerts, "NO ALERTS", "SIN AVISOS") \
+    X(History, "HISTORY", "HISTORIAL") \
+    X(NoAlerts, "NO ALERTS", "SIN AVISOS") \
     /* HEALTH */ \
     X(Water, "WATER", "AGUA") X(Coffee, "COFFEE", "CAFÉ") X(Beer, "BEER", "CERVEZA") X(Steps, "STEPS", "PASOS") \
     X(WeekTotal, "TOTAL %d", "TOTAL %d") X(WeekAverage, "%d.%d / DAY", "%d,%d / DÍA") \

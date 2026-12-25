@@ -67,6 +67,14 @@ void crt_noise(uint16_t* px, int width, int height, int y0, const CrtNoise& nois
     }
 }
 
+CrtSweep crt_next_sweep(uint32_t& rnd) {
+    CrtSweep s;
+    s.height = 2 + static_cast<int>(next_random(rnd) % 9);
+    s.travel_ms = 1800 + next_random(rnd) % 2701;
+    s.pause_ms = 4000 + next_random(rnd) % 16001;
+    return s;
+}
+
 int CrtNoiseClock::random(int from, int to) { return from + static_cast<int>(next_random(rnd_) % (to - from + 1)); }
 
 CrtNoise CrtNoiseClock::update(uint32_t now, uint8_t strength) {

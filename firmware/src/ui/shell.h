@@ -27,6 +27,7 @@ void shell_open_modal(lv_obj_t* modal, void (*knob)(int steps), void (*tap)(lv_o
 void shell_close_modal();
 lv_obj_t* shell_modal();  // the open one, or nullptr
 
+void shell_go_to(int tab_index);                                 // opens the first subtab of a tab
 int shell_add_subtab(int tab_index, Txt name);                   // returns the index (-1 if it does not fit)
 lv_obj_t* shell_tab_content(int tab_index);                      // central area of that tab's active subtab
 lv_obj_t* shell_subtab_content(int tab_index, int subtab);       // central area of a given subtab

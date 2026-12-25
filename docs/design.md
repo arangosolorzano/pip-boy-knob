@@ -61,7 +61,7 @@ Planned, not started.
 | Display, touch, knob, SD card, battery, lights, sound | Done |
 | Shell, themes, languages | Done |
 | Wi-Fi and clock | Done |
-| Phone link through Chronos | Working; reminders to be checked |
+| Phone link through Chronos | Working |
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |

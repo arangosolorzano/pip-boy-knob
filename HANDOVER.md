@@ -37,12 +37,11 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 
 ## Next steps, in order
 
-1. **Confirm by hand, loaded on 2026-12-25:** a Samsung reminder that goes off lands in ALERTS › REMINDERS; the old TV noise looks right and is not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
-2. **Pending and repeating reminders: decision needed.** Chronos only forwards a reminder when it goes off. Samsung Reminder has no public API: an [unanswered request](https://forum.developer.samsung.com/t/detail?id=12701-Samsung-Reminder-API) on its developer forum, and the data is in the app's private database. Proposed to the user: reminders of the knob's own, created on a web page it serves over Wi-Fi, with repetition.
-3. **Internet radio over Wi-Fi,** requested by the user: real stations instead of the samples, through the headphone output. Ask which stations or styles they like. Encrypted streams will not fit in memory (see Traps).
-4. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
-5. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-6. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos, then Bluetooth audio on the second chip.
+1. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
+2. **Internet radio over Wi-Fi,** requested by the user: real stations instead of the samples, through the headphone output. Ask which stations or styles they like. Encrypted streams will not fit in memory (see Traps).
+3. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
+4. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
+5. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos, then Bluetooth audio on the second chip.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network, the exact number of LEDs (12 assumed).
 
@@ -50,6 +49,8 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 
 - English is the default language; Spanish is selectable on the knob. Every UI text lives in [i18n.h](firmware/lib/core/i18n.h) in both languages. Everything else in the project is in English.
 - Amber selection in both themes and no blue anywhere. Colours come only from [theme.cpp](firmware/src/ui/theme.cpp).
+- ALERTS only has HISTORY. No reminders of the knob's own, and pending Samsung reminders cannot be read: there is no public API and the data is in the app's private database. They reach HISTORY when they go off.
+- MOBILE MODE always opens WEATHER, with the clock.
 - HEALTH replaced INV and ALERTS replaced DATA. SPECIAL and MAP › LOCAL were removed (the knob has no GPS).
 - No Google Tasks, Google Keep or Microsoft sync.
 - On connecting to a PC, the knob asks for mobile or PC mode.
@@ -64,7 +65,7 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 - **Internal memory is tight** (about 42 KB free, 23 KB at the lowest). TinyUSB comes prebuilt with every class enabled; [usb_unused_classes.c](firmware/src/hal/usb_unused_classes.c) keeps the unused ones out. The LVGL task has a static stack because a dynamic one failed at boot and left the screen frozen.
 - **ChronosESP32:** its constructor needs about 12 KB of stack, and `setNotifyBattery()` must come after `begin()` or the board reboots in a loop.
 - **No room for TLS.** It needs over 32 KB of internal memory, so the weather uses plain HTTP with the location rounded to about 1 km.
-- **Samsung reminders arrive as a generic "Message"** with the reminder as title and only the time as body: `reminder_text()` in [alert_list.cpp](firmware/lib/core/alert_list.cpp) recognises that shape.
+- **The log's `fps` drops when nothing moves:** the bright line now rests 4 to 20 seconds between passes. Measure with `remote.py fps:16`.
 - **Screenshots do not show the scanlines or the noise:** both are added when sending to the panel. The CRT slider controls both; 0 turns them off.
 - **No port?** Flip the USB-C connector and check that the USB icon is not struck through. PC mode over USB also hides the port.
 - **Do not upload with `-t nobuild`:** it fails. Use the normal upload.

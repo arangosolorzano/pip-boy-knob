@@ -128,6 +128,23 @@ void test_step_value_steps_and_clamps() {
     TEST_ASSERT_EQUAL_INT(5, step_value(10, -4, 5, 5, 100));
 }
 
+void test_go_to_opens_the_first_subtab() {
+    ShellNav n = make_nav();
+    swipe(n, Gesture::SwipeLeft);
+    tap_top(n);
+    n.on_knob(1);
+    TEST_ASSERT_EQUAL_INT(1, n.subtab());
+    TEST_ASSERT_TRUE(n.go_to(1) == NavEvent::TabChanged);
+    TEST_ASSERT_EQUAL_INT(1, n.tab());
+    TEST_ASSERT_EQUAL_INT(0, n.subtab());
+    TEST_ASSERT_TRUE(n.mode() == KnobMode::List);
+    n.go_to(3);
+    TEST_ASSERT_EQUAL_INT(3, n.tab());
+    TEST_ASSERT_TRUE(n.go_to(5) == NavEvent::None);
+    TEST_ASSERT_TRUE(n.go_to(-1) == NavEvent::None);
+    TEST_ASSERT_EQUAL_INT(3, n.tab());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_add_subtab_returns_index);
@@ -145,5 +162,6 @@ int main(int, char**) {
     RUN_TEST(test_gesture_starting_on_control_is_ignored);
     RUN_TEST(test_long_press_goes_back_step_by_step);
     RUN_TEST(test_step_value_steps_and_clamps);
+    RUN_TEST(test_go_to_opens_the_first_subtab);
     return UNITY_END();
 }

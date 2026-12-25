@@ -86,7 +86,10 @@ void on_ask_tap(lv_obj_t* obj) {
     if (obj != g_mobile && obj != g_pc) return;
     haptics_tick();
     shell_close_modal();
-    if (obj == g_mobile) return;
+    if (obj == g_mobile) {
+        shell_go_to(TAB_WEATHER);  // clock and weather
+        return;
+    }
     if (g_ble || usb_pc_begin()) shell_open_modal(g_page, on_page_knob, on_page_tap);
     else shell_toast(tr(Txt::Failure), tr(Txt::PcMode), 4000);
 }

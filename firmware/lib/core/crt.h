@@ -16,6 +16,13 @@ struct CrtNoise {
 // Same kind of block as above. The grain is mixed from `tint` (RGB565), so it keeps the theme's colour.
 void crt_noise(uint16_t* px, int width, int height, int y0, const CrtNoise& noise, uint16_t tint, uint32_t& rnd);
 
+// One pass of the bright line that crosses the screen: every pass is different.
+struct CrtSweep {
+    int height;                     // pixels
+    uint32_t travel_ms, pause_ms;  // time to cross, and wait before starting
+};
+CrtSweep crt_next_sweep(uint32_t& rnd);
+
 // Decides when there is noise: short bursts of three kinds, at irregular intervals of 3 to 15 seconds.
 class CrtNoiseClock {
 public:

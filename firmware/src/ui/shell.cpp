@@ -4,6 +4,7 @@
 
 #include <vector>
 
+#include "crt.h"
 #include "hal/display.h"
 #include "hal/knob.h"
 #include "hal/leds.h"
@@ -264,17 +265,26 @@ lv_obj_t* make_arclabel(int start, lv_arclabel_dir_t dir, const lv_font_t* font)
 
 void sweep_anim_cb(void* obj, int32_t y) { lv_obj_set_y(static_cast<lv_obj_t*>(obj), y); }
 
-void build_sweep() {
-    lv_obj_t* bar = make_box(g_screen, kSize, 6);
-    lv_obj_add_style(bar, &theme_styles().sweep, 0);
+void start_sweep(lv_obj_t* bar) {
+    static uint32_t rnd = esp_random() | 1;
+    const CrtSweep sweep = crt_next_sweep(rnd);
+    lv_obj_set_height(bar, sweep.height);
+    lv_obj_set_y(bar, -sweep.height);  // out of sight during the pause
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, bar);
     lv_anim_set_exec_cb(&a, sweep_anim_cb);
-    lv_anim_set_values(&a, -6, kSize);
-    lv_anim_set_duration(&a, 2500);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_values(&a, -sweep.height, kSize);
+    lv_anim_set_duration(&a, sweep.travel_ms);
+    lv_anim_set_delay(&a, sweep.pause_ms);
+    lv_anim_set_completed_cb(&a, [](lv_anim_t* done) { start_sweep(static_cast<lv_obj_t*>(done->var)); });
     lv_anim_start(&a);
+}
+
+void build_sweep() {
+    lv_obj_t* bar = make_box(g_screen, kSize, 6);
+    lv_obj_add_style(bar, &theme_styles().sweep, 0);
+    start_sweep(bar);
 }
 
 void build_toast() {
@@ -443,6 +453,11 @@ void shell_set_language(Lang l) {
     shell_set_sys(SYS_AIDA, tr(Txt::Pending));
     refresh_header();
     refresh_panel();
+}
+
+void shell_go_to(int tab) {
+    if (g_nav.panel_open()) apply_event(g_nav.on_gesture(Gesture::LongPress, 0, 0, false));  // closes it
+    apply_event(g_nav.go_to(tab));
 }
 
 lv_obj_t* shell_add_modal() {
