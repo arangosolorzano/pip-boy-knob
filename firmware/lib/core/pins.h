@@ -1,12 +1,9 @@
-// ESP32-S3R8 pinout on the JC3636K518C / Waveshare ESP32-S3-Knob-Touch-LCD-1.8.
+// ESP32-S3R8 pinout on the Guition JC3636K718, sold as the Waveshare ESP32-S3-Knob-Touch-LCD-1.8.
 //
 // SOURCE: factory firmware of the real unit (PROJECT_N7_IDF, IDF v5.5.1, 13 Jan 2026),
 // recovered by disassembling a full flash backup.
-// The unit is a hardware revision NEWER than the V1.0/V2.0 schematics in the
-// documentation: do NOT use those schematics or the demo's pincfg.h (with them the screen
-// stays black).
-//
-// A value of -1 means the signal is not assigned on the S3 (the factory firmware does not use it).
+// They match the JC3636K718 schematic. Do NOT use the JC3636K518 schematics (V1.0/V2.0) or
+// that demo's pincfg.h: with them the screen stays black. See docs/hardware-notes.md.
 #pragma once
 
 namespace pins {
@@ -45,8 +42,8 @@ constexpr int SD_D3  = 47;
 constexpr int I2S_BCK  = 3;
 constexpr int I2S_WS   = 45;
 constexpr int I2S_DOUT = 42;
-// I2S bus selector of the DAC (S3 ↔ classic ESP32): output, level set by the active audio source.
-constexpr int I2S_SWITCH = 46;
+// NS4150B speaker amplifier: high = on. It has a pull-down; plugging the jack cuts the speaker.
+constexpr int SPEAKER_EN = 46;
 
 // PDM microphone (mono RX) — i2s_channel_init_pdm_rx_mode at 0x42028a90
 constexpr int MIC_CLK  = 5;
@@ -55,12 +52,9 @@ constexpr int MIC_DATA = 4;
 // Battery — adc_oneshot_io_to_channel(6) + adc_battery_estimation; 1:2 divider (mV read × 2)
 constexpr int BAT_ADC = 6;
 
-// WS2812 LED strip (12 LEDs, led_strip over RMT); may not be fitted on every unit.
+// WS2812 LED strip; may not be fitted on every unit.
 constexpr int LED_DATA = 0;
-
-// The S3 factory firmware opens no UART to the classic ESP32 (there is no uart_set_pin).
-constexpr int COPROC_TX = -1;
-constexpr int COPROC_RX = -1;
+constexpr int LED_COUNT = 13;
 
 // CAREFUL: 0, 3, 45 and 46 are S3 strapping pins. Do not force their level during reset.
 
@@ -70,7 +64,7 @@ constexpr int ALL_EXCLUSIVE[] = {
     TP_SDA, TP_SCL, TP_INT, TP_RST,
     ENC_A, ENC_B,
     SD_CLK, SD_CMD, SD_D0, SD_D1, SD_D2, SD_D3,
-    I2S_BCK, I2S_WS, I2S_DOUT, I2S_SWITCH,
+    I2S_BCK, I2S_WS, I2S_DOUT, SPEAKER_EN,
     MIC_CLK, MIC_DATA,
     BAT_ADC,
     LED_DATA,

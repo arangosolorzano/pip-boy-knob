@@ -54,18 +54,15 @@ void test_audio_power_led_pins_match_factory_firmware() {
     TEST_ASSERT_EQUAL(3, pins::I2S_BCK);
     TEST_ASSERT_EQUAL(45, pins::I2S_WS);
     TEST_ASSERT_EQUAL(42, pins::I2S_DOUT);
-    TEST_ASSERT_EQUAL(46, pins::I2S_SWITCH);
+    TEST_ASSERT_EQUAL(46, pins::SPEAKER_EN);
     TEST_ASSERT_EQUAL(5, pins::MIC_CLK);
     TEST_ASSERT_EQUAL(4, pins::MIC_DATA);
     TEST_ASSERT_EQUAL(6, pins::BAT_ADC);
     TEST_ASSERT_EQUAL(0, pins::LED_DATA);
 }
 
-// The S3 factory firmware uses no UART to the classic ESP32: no pins assigned.
-void test_coprocessor_uart_unassigned() {
-    TEST_ASSERT_EQUAL(-1, pins::COPROC_TX);
-    TEST_ASSERT_EQUAL(-1, pins::COPROC_RX);
-}
+// JC3636K718 base schematic v1.3.
+void test_led_strip_has_13_leds() { TEST_ASSERT_EQUAL(13, pins::LED_COUNT); }
 
 int main(int, char**) {
     UNITY_BEGIN();
@@ -75,6 +72,6 @@ int main(int, char**) {
     RUN_TEST(test_input_pins_match_factory_firmware);
     RUN_TEST(test_sd_pins_match_factory_firmware);
     RUN_TEST(test_audio_power_led_pins_match_factory_firmware);
-    RUN_TEST(test_coprocessor_uart_unassigned);
+    RUN_TEST(test_led_strip_has_13_leds);
     return UNITY_END();
 }

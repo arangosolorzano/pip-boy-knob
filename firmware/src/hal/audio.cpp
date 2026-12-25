@@ -57,10 +57,10 @@ bool open_output(int rate = kOutRate) {
 }
 
 void close_output() {
+    digitalWrite(pins::SPEAKER_EN, LOW);  // before the clock stops, so the speaker does not pop
     i2s_channel_disable(g_tx);
     i2s_del_channel(g_tx);
     g_tx = nullptr;
-    pinMode(pins::I2S_SWITCH, INPUT);  // as at boot
     xSemaphoreGive(g_output);
 }
 
@@ -80,11 +80,10 @@ void silence(int ms) {
     play(kOutRate / 1000 * ms, [](int) { return static_cast<int16_t>(0); });
 }
 
-// On this board the S3 plays with the selector at either level; low is used, as at boot.
-void select_dac() {
-    pinMode(pins::I2S_SWITCH, OUTPUT);
-    digitalWrite(pins::I2S_SWITCH, LOW);
+void start_sound() {
     silence(500);  // the DAC locks back onto the clock in silence
+    digitalWrite(pins::SPEAKER_EN, HIGH);
+    silence(100);  // the amplifier wakes up
 }
 
 void beep() {
@@ -96,7 +95,7 @@ void beep() {
 bool run_beeps() {
     if (!open_output()) return false;
     g_state = AudioState::Beeping;
-    select_dac();
+    start_sound();
     beep();
     beep();
     silence(200);
@@ -141,7 +140,7 @@ bool run_mic() {
         ok = open_output();
         if (ok) {
             g_state = AudioState::Playing;
-            select_dac();
+            start_sound();
             play(kRecordFrames * kUpsample, [&](int i) {
                 const int a = i / kUpsample;
                 const int b = a + 1 < kRecordFrames ? a + 1 : a;
@@ -177,7 +176,7 @@ void request(Job job) {
 
 bool audio_out_open(int rate_hz) {
     if (!open_output(rate_hz)) return false;
-    select_dac();
+    start_sound();
     return true;
 }
 void audio_out_write(const int16_t* stereo, int frames) {
@@ -192,6 +191,8 @@ void audio_out_close() {
 bool audio_begin() {
     g_output = xSemaphoreCreateBinary();
     if (!g_output) return false;
+    pinMode(pins::SPEAKER_EN, OUTPUT);
+    digitalWrite(pins::SPEAKER_EN, LOW);
     xSemaphoreGive(g_output);
     return xTaskCreatePinnedToCore(audio_task, "audio", 4096, nullptr, 3, &g_task, 0) == pdPASS;
 }

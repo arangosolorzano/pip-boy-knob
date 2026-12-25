@@ -8,7 +8,7 @@
 
 namespace {
 
-constexpr int kCount = 12;
+constexpr int kCount = pins::LED_COUNT;
 constexpr uint32_t kFrameMs = 33;
 constexpr uint32_t kRmtHz = 10 * 1000 * 1000;  // 0.1 µs per tick
 
