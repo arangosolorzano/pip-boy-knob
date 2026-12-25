@@ -13,7 +13,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - Bluetooth pairing with a 6-digit code and reconnection without it.
 - Phone notifications, Google Maps directions, music title and controls, volume with the knob.
 - Weather over Wi-Fi from Open-Meteo, with the place name from `settings.txt` and CLEAR instead of SUNNY at night. It wins over the forecast from the phone.
-- Internet radio in RADIO › STATIONS: [three stations](firmware/lib/core/stations.h), song title and volume with the knob. All three played on the board without cuts, one of them for 100 s. The user has not listened to them yet.
+- Internet radio in RADIO › STATIONS: [three stations](firmware/lib/core/stations.h), song title and volume with the knob. The user listened to all three: clear. Megaton went silent for a second every 11; its port 80 address fixed it (100 s measured with a full buffer), still to be confirmed by ear.
 - HEALTH counters and weekly chart; interface in English and Spanish.
 
 - PC mode over USB and over Bluetooth: volume, mute, media keys and EXIT. Over Bluetooth the phone and the PC stay connected together.
@@ -39,7 +39,7 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 ## Next steps, in order
 
 1. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
-2. **Phone reconnection.** It came back in about 2 minutes after one restart, but after another it had not after 5, while the knob was advertising normally (130 packets in 20 s, the same with the radio on or off). Check whether Chronos is still open on the phone.
+2. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
 3. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
 4. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
 5. **AIDA64 secondary screen**, then **our own Android app** to replace Chronos, then Bluetooth audio on the second chip.
@@ -66,6 +66,7 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 - **Internal memory is tight** (about 42 KB free, 23 KB at the lowest). TinyUSB comes prebuilt with every class enabled; [usb_unused_classes.c](firmware/src/hal/usb_unused_classes.c) keeps the unused ones out. The LVGL task has a static stack because a dynamic one failed at boot and left the screen frozen.
 - **ChronosESP32:** its constructor needs about 12 KB of stack, and `setNotifyBattery()` must come after `begin()` or the board reboots in a loop.
 - **Radio:** [radio_player.cpp](firmware/src/net/radio_player.cpp) logs `[radio] ... buffer= decode= underruns=` every 5 s. Decoding takes 6 to 15% of core 0 and playing takes about 11 KB of internal memory. Only plain HTTP MP3 works. The volume never goes above half scale, to protect the ears.
+- **A far radio server runs dry:** the prebuilt network stack keeps 5760 bytes in flight, so 265 ms away gives about 14 KB/s and 128 kbps needs 16. `underruns=` in the log goes up. Look for the same station on port 80.
 - The radio and the sound tests share the headphone output: the tests stop the radio.
 - **No room for TLS.** It needs over 32 KB of internal memory, so the weather uses plain HTTP with the location rounded to about 1 km.
 - **The log's `fps` drops when nothing moves:** the bright line now rests 4 to 20 seconds between passes. Measure with `remote.py fps:16`.
