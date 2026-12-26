@@ -38,25 +38,27 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 - The log shows `[ble] paired`, `data channel subscribed`, the type and length of each packet (never its contents) and `[ble] ... left, reason=`.
 - The status line in the log now has `bt=` (NO, PHONE, PC or PHONE+PC).
 
+## Set aside: Beats Solo 4 connected straight to the knob
+
+Internet radio over Wi-Fi **does play** on the headphones with no cable and no PC. On 2026-12-26 the user heard it: poor for about the first minute, then good, with a cut of about one second every few minutes. The user chose to leave it there. It is a separate test program in the second slot, not part of the Pip-Boy.
+
+- **What made it work:** Wi-Fi first and alone, 100 KB stored, `pti_prio` 4, connect the headphones, then coexistence off, Wi-Fi always awake, and 20 to 40 ms of every 80 kept silent for Wi-Fi.
+- **Connecting is unreliable.** In the bad attempts the headphones answered only 18 to 35% of the slots (about 70% in an earlier good one) and the library's 12 s ran out, even with Wi-Fi switched off. Suspect, not proven: they were also linked to another device, such as the phone. Turn Bluetooth off everywhere else.
+- **Sound quality varies by session:** `bitpool` 25 in one run with 52 packets lost, all at the start; 11 in the one the user listened to, with 317 lost. Only lost packets lower it now.
+- Reconnecting after a drop now puts Wi-Fi back in power saving and pauses the stream. Recovery after a real drop has not been checked.
+- Also open: a crash now and then while connecting (it restarts by itself).
+- **If it is taken up again:** it needs a separate mode without phone or PC, because the library takes the whole Bluetooth radio. It is AGPL-3.0, which matters because this repo is public. The fix for reconnecting (short messages in DM1 packets) is worth reporting to the author.
+- **Simpler ways:** music files from the SD card, or a small Bluetooth transmitter on the 3.5 mm output.
+
 ## Next steps, in order
 
-1. **Beats Solo 4 connected straight to the knob (in progress).** They work: the user heard a clean tone from the knob with no cable and no PC. Radio over Wi-Fi at the same time is **not solved yet**. The library is softbr-a2dp (Bluetooth Classic in software) and runs from the second program slot.
-   - **Reconnecting is fixed** in our local copy. The headphones ask for faster packets and, until answered, refuse normal ones, while our answer waited behind one of those. Short control messages now go in DM1 packets. Worth reporting to the author.
-   - **Wi-Fi and headphones share one antenna.** With the library's radio priority (`pti_prio` 15) the headphones are never heard while Wi-Fi is on. With 0, 4 or 7 they connect. With 11 or more they did not, in one try each. With 9 the program crashed once.
-   - **With a low value Wi-Fi starves:** 0 to 8 KB/s arrive and 128 kbps radio needs 16. The stored 100 KB played for a few seconds and ran out.
-   - Order that works: Wi-Fi first and alone (3 s), fill the buffer, then the headphones. Wi-Fi does not find the router once Bluetooth is streaming.
-   - **Next:** repeat the last comparison (Wi-Fi always awake, coexistence off, Wi-Fi preferred). It was void: the headphones were off. Then try giving Wi-Fi regular windows between audio packets, and a station of 64 kbps or less.
-   - **If it cannot be solved:** play music files from the SD card, which has 499 MB free and needs no Wi-Fi, or use a small Bluetooth transmitter on the 3.5 mm output for the radio.
-   - The first 2 seconds of each stream lose packets, always about 88. Not looked into.
-   - The headphones must be free: turn Bluetooth off on the phone and the PC. The library takes the whole Bluetooth radio, so this would be a separate mode without phone or PC. It is AGPL-3.0, which matters because this repo is public.
-2. **Fix the upload address of the boot mark** (see Traps), before the RESET option and any use of the second slot in the real firmware. The usual layout is `nvs` 0x9000 size 0x5000 and `otadata` 0xE000; moving it may lose the saved Wi-Fi and pairings, so warn the user first.
-3. **RESET in SETTINGS**, so a factory reset gives our program: clear Wi-Fi, pairings and preferences. Proposed with it: a rescue copy of the Pip-Boy in the second program slot, which the headphones test is using now. Decide after step 1.
-4. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
-5. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
-6. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
-7. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-8. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
-9. **Our own Android app** to replace Chronos.
+1. **RESET in SETTINGS**, so a factory reset gives our program: clear Wi-Fi, pairings and preferences. Proposed with it: a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
+2. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
+3. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
+4. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
+5. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
+6. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
+7. **Our own Android app** to replace Chronos.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
 
@@ -76,17 +78,15 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
 
 - `backup\knob-pipboy-flash-2026-12-25.bin`: the knob's whole 16 MB flash. **It holds the Wi-Fi password: never publish it.**
-- `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The tone is in the second slot now.
-- `beats-radio\`: the radio test. `src/main.cpp` restarts by itself to compare settings; `main.cpp.before-matrix` is the plain player.
-- `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch`. The lines marked PIPBOY DEBUG are only for measuring.
+- `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The radio test is in the second slot now.
+- `beats-radio\`: the radio test. `src/main.cpp` is the player; `main.cpp.connect-test` compares ways of connecting.
+- `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch` (up to date on 2026-12-26). The lines marked PIPBOY DEBUG are only for measuring.
 
 The tests are built with `python -m platformio run` in their folder, with `PLATFORMIO_CORE_DIR` set to `%USERPROFILE%\.pio-idf` so its tools never mix with ours. `platform_packages` pins ESP-IDF 5.5.5; without it PlatformIO brings 6.1, which the library is not tested with.
 
 ## Traps
 
-- **Boot mark:** the program that starts is chosen at 0xF000. Restoring the bytes that were there before the test did not bring the Pip-Boy back; `slot-app0.ps1` writes a clear mark. If the knob starts dark after a test, run it.
-- **Every firmware upload writes `boot_app0.bin` (8 KB) at 0xE000, but [our table](firmware/partitions_16mb.csv) has `otadata` at 0xF000.** So it overwrites the last page of `nvs` (settings, Wi-Fi, pairings) and spoils the boot mark. While the headphones test is in the second slot, expect the knob to start the test after an upload: run `slot-app0.ps1`.
-
+- **Boot mark:** the program that starts is chosen by `otadata`, at 0xF000 in [our table](firmware/partitions_16mb.csv). PlatformIO writes it at 0xE000 by default, over the last page of `nvs`; `board_upload.arduino.boot_app0` in `platformio.ini` corrects it. Every upload now makes the Pip-Boy start. `slot-app0.ps1` does the same without uploading.
 - **Pins:** the only valid source is [pins.h](firmware/lib/core/pins.h). The published V1/V2 schematics do not match this board.
 - **Upload from PowerShell, not Git Bash.** From Git Bash it hung halfway and left a black screen; uploading again fixes it.
 - **Keep the two build folders separate** (native tests and firmware), or every upload rebuilds from scratch.

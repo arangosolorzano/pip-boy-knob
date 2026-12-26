@@ -24,7 +24,7 @@ GPIO 0, 3, 45 and 46 are strapping pins. Do not force their level during reset.
 
 The pinout matches the Guition **JC3636K718** schematic (October 2025), not the JC3636K518C that the seller's documentation describes. The K718 has **one chip**, the ESP32-S3. The older boards add a classic ESP32 for Bluetooth Classic, reached by flipping the USB-C connector. Here both sides of the connector go to the S3, checked by flipping the plug twice.
 
-The ESP32-S3 only has Bluetooth LE, so this board cannot send sound to Bluetooth headphones.
+The ESP32-S3 only has Bluetooth LE, so sound to Bluetooth headphones needs Bluetooth Classic done in software. A separate test managed it, not reliably; see the [handover](../HANDOVER.md).
 
 A copy of the schematic is in [Sandjab/Waveshare-ESP32](https://github.com/Sandjab/Waveshare-ESP32/tree/master/devices/guition_knob/docs/schematics). The identification comes from the pins and the USB test; the case has not been opened.
 
