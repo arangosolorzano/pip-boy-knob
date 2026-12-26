@@ -2,7 +2,7 @@
 
 Read this first when resuming work. Keep it short: update "Where we are" and "Next steps" at the end of each session, and delete what is done.
 
-*Last updated: 2026-12-25.*
+*Last updated: 2026-12-26.*
 
 ## Where we are
 
@@ -40,13 +40,15 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 
 ## Next steps, in order
 
-1. **Beats Solo 4 connected straight to the knob: test ready, needs the headphones.** softbr-a2dp (Bluetooth Classic audio done in software) is built and written in the second program slot. On 2026-12-25 it started on this board and scanned, finding 0 devices because no headphones were in pairing mode. Sound is not proven yet.
-   1. Run `slot-app1.ps1` (folder below). The screen stays dark: this test only makes sound.
-   2. Put the Beats in pairing mode next to the knob. It only connects to devices with "Beats" in the name.
-   3. Read the log with `serial_read.py 60`. Good signs: `state: streaming`, `dropped` and `underruns` not growing, and a clean 440 Hz tone.
-   4. Run `slot-app0.ps1` to return to the Pip-Boy, whatever the result.
-   - If the tone is clean, next is the radio with Wi-Fi on. The library takes over the whole Bluetooth radio, so headphones would mean a separate mode without phone or PC. It is AGPL-3.0, which matters because this repo is public.
-   - If it fails: a small Bluetooth transmitter on the 3.5 mm output, or the cable of the Beats. Then update the "not possible" lines in docs/design.md and docs/hardware-notes.md with the result.
+1. **Beats Solo 4 connected straight to the knob (in progress).** They work: the user heard a clean tone from the knob with no cable and no PC. Radio over Wi-Fi at the same time is **not solved yet**. The library is softbr-a2dp (Bluetooth Classic in software) and runs from the second program slot.
+   - **Reconnecting is fixed** in our local copy. The headphones ask for faster packets and, until answered, refuse normal ones, while our answer waited behind one of those. Short control messages now go in DM1 packets. Worth reporting to the author.
+   - **Wi-Fi and headphones share one antenna.** With the library's radio priority (`pti_prio` 15) the headphones are never heard while Wi-Fi is on. With 0, 4 or 7 they connect. With 11 or more they did not, in one try each. With 9 the program crashed once.
+   - **With a low value Wi-Fi starves:** 0 to 8 KB/s arrive and 128 kbps radio needs 16. The stored 100 KB played for a few seconds and ran out.
+   - Order that works: Wi-Fi first and alone (3 s), fill the buffer, then the headphones. Wi-Fi does not find the router once Bluetooth is streaming.
+   - **Next:** repeat the last comparison (Wi-Fi always awake, coexistence off, Wi-Fi preferred). It was void: the headphones were off. Then try giving Wi-Fi regular windows between audio packets, and a station of 64 kbps or less.
+   - **If it cannot be solved:** play music files from the SD card, which has 499 MB free and needs no Wi-Fi, or use a small Bluetooth transmitter on the 3.5 mm output for the radio.
+   - The first 2 seconds of each stream lose packets, always about 88. Not looked into.
+   - The headphones must be free: turn Bluetooth off on the phone and the PC. The library takes the whole Bluetooth radio, so this would be a separate mode without phone or PC. It is AGPL-3.0, which matters because this repo is public.
 2. **Fix the upload address of the boot mark** (see Traps), before the RESET option and any use of the second slot in the real firmware. The usual layout is `nvs` 0x9000 size 0x5000 and `otadata` 0xE000; moving it may lose the saved Wi-Fi and pairings, so warn the user first.
 3. **RESET in SETTINGS**, so a factory reset gives our program: clear Wi-Fi, pairings and preferences. Proposed with it: a rescue copy of the Pip-Boy in the second program slot, which the headphones test is using now. Decide after step 1.
 4. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
@@ -74,10 +76,11 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
 
 - `backup\knob-pipboy-flash-2026-12-25.bin`: the knob's whole 16 MB flash. **It holds the Wi-Fi password: never publish it.**
-- `beats\`: the headphones test project, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts.
-- `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp.
+- `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The tone is in the second slot now.
+- `beats-radio\`: the radio test. `src/main.cpp` restarts by itself to compare settings; `main.cpp.before-matrix` is the plain player.
+- `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch`. The lines marked PIPBOY DEBUG are only for measuring.
 
-The test is built with `python -m platformio run` in `beats\`, with `PLATFORMIO_CORE_DIR` set to `%USERPROFILE%\.pio-idf` so its tools never mix with ours. `platform_packages` pins ESP-IDF 5.5.5; without it PlatformIO brings 6.1, which the library is not tested with.
+The tests are built with `python -m platformio run` in their folder, with `PLATFORMIO_CORE_DIR` set to `%USERPROFILE%\.pio-idf` so its tools never mix with ours. `platform_packages` pins ESP-IDF 5.5.5; without it PlatformIO brings 6.1, which the library is not tested with.
 
 ## Traps
 
