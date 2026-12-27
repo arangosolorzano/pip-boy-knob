@@ -40,6 +40,7 @@ ShellNav g_nav(TAB_COUNT);
 int g_sys_subtab = 0;
 void (*g_sys_tap_cb)(SysRow) = nullptr;
 void (*g_status_tap_cb)() = nullptr;
+void (*g_reset_tap_cb)() = nullptr;
 constexpr int kStatusTapY = 296;  // the central area ends above it
 Page g_pages[TAB_COUNT][kMaxSubtabs];
 
@@ -55,9 +56,10 @@ lv_timer_t* g_toast_timer = nullptr;
 lv_obj_t* g_modal = nullptr;
 void (*g_modal_knob)(int) = nullptr;
 void (*g_modal_tap)(lv_obj_t*) = nullptr;
+void (*g_modal_hold)(lv_obj_t*) = nullptr;
 
 // --- Quick panel ---
-enum PanelRow { PANEL_BRIGHTNESS, PANEL_CRT, PANEL_THEME, PANEL_LIGHTS, PANEL_LANGUAGE, PANEL_ROWS };
+enum PanelRow { PANEL_BRIGHTNESS, PANEL_CRT, PANEL_THEME, PANEL_LIGHTS, PANEL_LANGUAGE, PANEL_RESET, PANEL_ROWS };
 lv_obj_t* g_panel = nullptr;
 lv_obj_t* g_panel_row[PANEL_ROWS] = {};
 lv_obj_t* g_panel_value[PANEL_ROWS] = {};
@@ -195,7 +197,8 @@ void adjust_panel(int steps) {
         case PANEL_CRT: set_crt(step_value(g_crt, steps, kCrtStep, 0, kCrtMax)); break;
         case PANEL_THEME: toggle_theme(); break;
         case PANEL_LIGHTS: cycle_lights(steps); break;
-        default: cycle_language(steps); break;
+        case PANEL_LANGUAGE: cycle_language(steps); break;
+        default: break;  // RESET only answers to a tap
     }
     refresh_panel();
 }
@@ -209,12 +212,12 @@ void build_panel() {
     lv_obj_t* title = lv_label_create(g_panel);
     set_tr_text(title, Txt::Settings);
     lv_obj_set_style_text_font(title, &font_mono_28, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 28);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 20);
 
-    static constexpr Txt names[PANEL_ROWS] = {Txt::Brightness, Txt::Crt, Txt::ThemeName, Txt::Lights, Txt::Language};
-    static const int y[PANEL_ROWS] = {66, 118, 170, 206, 242};
+    static constexpr Txt names[PANEL_ROWS] = {Txt::Brightness, Txt::Crt, Txt::ThemeName, Txt::Lights, Txt::Language, Txt::Reset};
+    static const int y[PANEL_ROWS] = {56, 107, 158, 190, 222, 254};
     for (int i = 0; i < PANEL_ROWS; ++i) {
-        lv_obj_t* row = make_box(g_panel, 250, 34);
+        lv_obj_t* row = make_box(g_panel, 250, 32);
         lv_obj_add_style(row, &st.row, 0);
         lv_obj_add_style(row, &st.row_selected, LV_STATE_CHECKED);
         lv_obj_set_clickable(row, true);
@@ -225,11 +228,12 @@ void build_panel() {
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
         g_panel_value[i] = lv_label_create(row);
         lv_obj_align(g_panel_value[i], LV_ALIGN_RIGHT_MID, 0, 0);
+        lv_label_set_text_static(g_panel_value[i], ">");  // RESET keeps it: it opens a page; the others get their value
         if (i != PANEL_BRIGHTNESS && i != PANEL_CRT) continue;
 
         lv_obj_t* sl = lv_slider_create(g_panel);
         lv_obj_set_size(sl, 220, 10);
-        lv_obj_align(sl, LV_ALIGN_TOP_MID, 0, y[i] + 36);
+        lv_obj_align(sl, LV_ALIGN_TOP_MID, 0, y[i] + 34);
         lv_obj_set_ext_click_area(sl, 10);
         lv_obj_add_style(sl, &st.slider_main, LV_PART_MAIN);
         lv_obj_add_style(sl, &st.slider_indicator, LV_PART_INDICATOR);
@@ -244,7 +248,7 @@ void build_panel() {
     set_tr_text(hint, Txt::HoldBack);
     lv_obj_set_style_text_font(hint, &font_mono_16, 0);
     lv_obj_add_style(hint, &st.dim, 0);
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -46);
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -44);
     lv_obj_set_hidden(g_panel, true);
 }
 
@@ -361,6 +365,7 @@ void tap_on(lv_obj_t* obj) {
             if (i == PANEL_THEME) toggle_theme();
             if (i == PANEL_LIGHTS) cycle_lights(1);
             if (i == PANEL_LANGUAGE) cycle_language(1);
+            if (i == PANEL_RESET && g_reset_tap_cb) g_reset_tap_cb();
             refresh_panel();
         }
         return;
@@ -468,11 +473,12 @@ lv_obj_t* shell_add_modal() {
     return m;
 }
 
-void shell_open_modal(lv_obj_t* modal, void (*knob)(int), void (*tap)(lv_obj_t*)) {
+void shell_open_modal(lv_obj_t* modal, void (*knob)(int), void (*tap)(lv_obj_t*), void (*hold)(lv_obj_t*)) {
     shell_close_modal();
     g_modal = modal;
     g_modal_knob = knob;
     g_modal_tap = tap;
+    g_modal_hold = hold;
     lv_obj_set_hidden(modal, false);
 }
 
@@ -561,6 +567,7 @@ void shell_set_row_tap_cb(int tab, int s, void (*cb)(int)) {
 }
 
 void shell_set_sys_tap_cb(void (*cb)(SysRow)) { g_sys_tap_cb = cb; }
+void shell_set_reset_tap_cb(void (*cb)()) { g_reset_tap_cb = cb; }
 void shell_set_status_tap_cb(void (*cb)()) { g_status_tap_cb = cb; }
 
 void shell_on_gesture(Gesture g, int x0, int y0) {
@@ -569,6 +576,7 @@ void shell_on_gesture(Gesture g, int x0, int y0) {
     lv_obj_t* hit = lv_indev_search_obj(g_screen, &pt);
     if (g_modal) {
         if (g == Gesture::Tap && hit && g_modal_tap) g_modal_tap(hit);
+        if (g == Gesture::LongPress && hit && g_modal_hold) g_modal_hold(hit);
         return;
     }
     if (g == Gesture::Tap && y0 >= kStatusTapY && !g_nav.panel_open()) {

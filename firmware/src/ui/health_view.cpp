@@ -119,15 +119,7 @@ void on_timer(lv_timer_t*) {
         lang = language();
         refresh();
     }
-    if (g_dirty && millis() - g_changed_ms >= kSaveDelayMs) {
-        g_dirty = false;
-        Preferences p;
-        const std::string s = g_log.serialize();
-        const bool ok = p.begin("health", false) && p.putString("log", s.c_str()) == s.size();
-        p.end();
-        Serial.printf("[health] saved %u bytes %s\n", (unsigned)s.size(), ok ? "OK" : "FAILED");
-        if (!ok) shell_toast(tr(Txt::Failure), "HEALTH", 3000);
-    }
+    if (millis() - g_changed_ms >= kSaveDelayMs) health_view_save();
 }
 
 lv_obj_t* make_key(lv_obj_t* row, int x, const char* symbol) {
@@ -147,6 +139,17 @@ lv_obj_t* make_key(lv_obj_t* row, int x, const char* symbol) {
 }
 
 }  // namespace
+
+void health_view_save() {
+    if (!g_dirty) return;
+    g_dirty = false;
+    Preferences p;
+    const std::string s = g_log.serialize();
+    const bool ok = p.begin("health", false) && p.putString("log", s.c_str()) == s.size();
+    p.end();
+    Serial.printf("[health] saved %u bytes %s\n", (unsigned)s.size(), ok ? "OK" : "FAILED");
+    if (!ok) shell_toast(tr(Txt::Failure), "HEALTH", 3000);
+}
 
 void health_view_begin() {
     Preferences p;

@@ -2,7 +2,7 @@
 
 Read this first when resuming work. Keep it short: update "Where we are" and "Next steps" at the end of each session, and delete what is done.
 
-*Last updated: 2026-12-26.*
+*Last updated: 2026-12-27.*
 
 ## Where we are
 
@@ -17,6 +17,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - STAT › COMPUTER: figures sent once per second by [pipboy_pc.py](pc/pipboy_pc.py) over UDP. It broadcasts until the knob answers, then talks only to it. The format is in [pc_stats.h](firmware/lib/core/pc_stats.h).
 - SD card emptied of the manufacturer's files on 2026-12-25: about 499 MB free, only `/pipboy` and a Windows folder left. The PC keeps most of the originals in `JC3636K518CN_knob_EN/TF Card` (not in Git).
 - HEALTH counters and weekly chart; interface in English and Spanish.
+- SETTINGS › RESET: holding the button erases Wi-Fi, pairings and settings and keeps the SD card and HEALTH. Tested on 2026-12-27 by reading the settings memory before and after: no password, network name or pairing was left. The PC keeps retrying with its old pairing until PIPBOY-KNOB is removed in Windows.
 
 - PC mode over USB and over Bluetooth: volume, mute, media keys and EXIT. Over Bluetooth the phone and the PC stay connected together.
 
@@ -52,7 +53,7 @@ Internet radio over Wi-Fi **does play** on the headphones with no cable and no P
 
 ## Next steps, in order
 
-1. **RESET in SETTINGS**, so a factory reset gives our program: clear Wi-Fi, pairings and preferences. Proposed with it: a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
+1. **Wi-Fi setup on the knob**, asked for by the user on 2026-12-27: scan for networks, choose one and type its password from STAT › SYSTEM › WI-FI. After a RESET the only way back today is `wifi.txt`. Still open: a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
 2. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
 3. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
 4. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
@@ -78,6 +79,7 @@ Never tested: booting without an SD card, USB power without a battery, falling b
 In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
 
 - `backup\knob-pipboy-flash-2026-12-25.bin`: the knob's whole 16 MB flash. **It holds the Wi-Fi password: never publish it.**
+- `backup\nvs-before-reset-a.bin`: the settings memory before the RESET test, to write back at 0x9000. **It holds the Wi-Fi password too.**
 - `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The radio test is in the second slot now.
 - `beats-radio\`: the radio test. `src/main.cpp` is the player; `main.cpp.connect-test` compares ways of connecting.
 - `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch` (up to date on 2026-12-26). The lines marked PIPBOY DEBUG are only for measuring.

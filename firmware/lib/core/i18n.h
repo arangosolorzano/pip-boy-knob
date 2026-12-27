@@ -48,6 +48,9 @@ enum class Lang { En, Es, Count };
     X(LanguageName, "ENGLISH", "ESPAÑOL") X(Green, "GREEN", "VERDE") X(Amber, "AMBER", "ÁMBAR") \
     X(LightsOff, "OFF", "NO") X(LightsSolid, "SOLID", "FIJAS") X(LightsPulse, "PULSE", "PULSO") \
     X(LightsSweep, "SWEEP", "BARRIDO") X(HoldBack, "HOLD = BACK", "MANTÉN = VOLVER") \
+    X(Reset, "RESET", "RESTABLECER") X(HoldReset, "HOLD TO ERASE", "MANTÉN = BORRAR") X(Cancel, "CANCEL", "CANCELAR") \
+    X(ResetBody, "Erases Wi-Fi, pairings and settings. The SD card and HEALTH stay.", \
+      "Borra Wi-Fi, emparejamientos y ajustes. La tarjeta SD y SALUD se quedan.") \
     /* Status and notices */ \
     X(NoSd, "NO SD", "SIN SD") X(Connected, "Connected", "Conectado") X(Disconnected, "Disconnected", "Desconectado") \
     X(PairCode, "CODE %06u", "CLAVE %06u") X(PairHint, "Type it on your phone", "Escríbela en el móvil") \

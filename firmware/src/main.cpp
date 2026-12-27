@@ -7,6 +7,7 @@
 #include "debug_remote.h"
 #include "hal/audio.h"
 #include "hal/display.h"
+#include "hal/factory_reset.h"
 #include "hal/haptics.h"
 #include "hal/knob.h"
 #include "hal/leds.h"
@@ -24,6 +25,7 @@
 #include "ui/pc_view.h"
 #include "ui/phone_view.h"
 #include "ui/radio_view.h"
+#include "ui/reset_view.h"
 #include "ui/shell.h"
 #include "ui/weather_view.h"
 
@@ -87,6 +89,7 @@ void setup() {
     Serial.begin(115200);
     while (!Serial && millis() < 1500) delay(10);  // with a PC connected, wait for it to enumerate; without one, 1.5 s at most
     Serial.printf("PIPBOY BOOT psram=%u\n", (unsigned)ESP.getPsramSize());
+    factory_reset_run();
     if (!display_begin()) {
         g_display_status = "FAILED";
         Serial.println("PIPBOY display init FAILED");
@@ -112,6 +115,7 @@ void setup() {
     phone_view_begin();
     radio_view_begin();
     pc_view_begin();
+    reset_view_begin();
     chronos_begin("PIPBOY-KNOB");
     if (!audio_begin()) Serial.println("PIPBOY audio task FAILED");
     radio_begin();  // after the audio, which owns the output

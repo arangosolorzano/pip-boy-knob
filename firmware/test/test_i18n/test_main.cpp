@@ -1,4 +1,5 @@
 // Tests for the interface language: English by default, Spanish selectable.
+#include <string.h>
 #include <unity.h>
 
 #include "i18n.h"
@@ -52,6 +53,15 @@ void test_pc_question_names_the_link() {
     TEST_ASSERT_EQUAL_STRING("POR BLUETOOTH", tr(Txt::ViaBluetooth));
 }
 
+// What is erased must be said before erasing it.
+void test_reset_says_what_it_erases_and_keeps() {
+    const char* en = tr(Txt::ResetBody);
+    for (const char* word : {"Wi-Fi", "pairings", "settings", "SD", "HEALTH"}) TEST_ASSERT_NOT_NULL_MESSAGE(strstr(en, word), word);
+    set_language(Lang::Es);
+    const char* es = tr(Txt::ResetBody);
+    for (const char* word : {"Wi-Fi", "emparejamientos", "ajustes", "SD", "SALUD"}) TEST_ASSERT_NOT_NULL_MESSAGE(strstr(es, word), word);
+}
+
 void test_lists_have_the_same_length() {
     const struct { Txt id; int n; } lists[] = {{Txt::Weekdays, 7}, {Txt::WeekLetters, 7}, {Txt::Months, 12}, {Txt::Conditions, 9}};
     for (const auto& l : lists) {
@@ -76,6 +86,7 @@ int main() {
     RUN_TEST(test_parse_language);
     RUN_TEST(test_every_text_exists_and_fits_the_fonts);
     RUN_TEST(test_pc_question_names_the_link);
+    RUN_TEST(test_reset_says_what_it_erases_and_keeps);
     RUN_TEST(test_lists_have_the_same_length);
     RUN_TEST(test_list_items);
     return UNITY_END();

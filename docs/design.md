@@ -60,7 +60,8 @@ Planned, not started.
 |---|---|
 | Display, touch, knob, SD card, battery, lights, sound | Done |
 | Shell, themes, languages | Done |
-| Wi-Fi and clock | Done |
+| Wi-Fi and clock | Done; choosing a network on the knob planned |
+| Factory reset from SETTINGS | Done |
 | Phone link through Chronos | Working |
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
 | PC mode over USB | Done |

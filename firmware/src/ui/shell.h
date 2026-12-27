@@ -23,7 +23,8 @@ void shell_hide_toast();
 // Full screens above the tabs (notices stay on top). While one is open, taps and the
 // knob go to its callbacks and there is no navigation.
 lv_obj_t* shell_add_modal();
-void shell_open_modal(lv_obj_t* modal, void (*knob)(int steps), void (*tap)(lv_obj_t* obj));
+void shell_open_modal(lv_obj_t* modal, void (*knob)(int steps), void (*tap)(lv_obj_t* obj),
+                      void (*hold)(lv_obj_t* obj) = nullptr);
 void shell_close_modal();
 lv_obj_t* shell_modal();  // the open one, or nullptr
 
@@ -39,6 +40,7 @@ void shell_clear_rows(int tab_index, int subtab);                 // empties a l
 void shell_set_row_tap_cb(int tab_index, int subtab, void (*cb)(int row));  // on tapping a row of that list
 void shell_set_sys(SysRow row, const char* value);               // changes the value of a STAT › SYSTEM row
 void shell_set_sys_tap_cb(void (*cb)(SysRow row));               // on tapping a STAT › SYSTEM row
+void shell_set_reset_tap_cb(void (*cb)());                        // on tapping RESET in the settings panel
 void shell_set_status_tap_cb(void (*cb)());                       // on tapping the bottom arc
 
 // Inputs: called by the touch controller, the knob and the test remote control.

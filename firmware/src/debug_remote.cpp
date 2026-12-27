@@ -73,10 +73,12 @@ void poll_cb(lv_timer_t*) {
             case 'h': shell_on_gesture(Gesture::LongPress, 180, 310); break;
             case 't': shell_on_gesture(Gesture::Tap, 180, 25); break;   // top arc
             case 'b': shell_on_gesture(Gesture::Tap, 180, 325); break;  // bottom arc: asks for PC mode
-            case 'c': shell_on_gesture(Gesture::Tap, 180, 259); break;  // list row, or LANGUAGE in the panel
+            case 'c': shell_on_gesture(Gesture::Tap, 180, 259); break;  // list row, RESET in the panel, CANCEL in its page
             case 'm': shell_on_gesture(Gesture::Tap, 180, 187); break;  // THEME in the panel
             case 'e': shell_on_gesture(Gesture::Tap, 180, 292); break;  // EXIT in PC mode
-            case 'g': shell_on_gesture(Gesture::Tap, 180, 223); break;  // LIGHTS in the panel
+            case 'g': shell_on_gesture(Gesture::Tap, 180, 223); break;  // LANGUAGE in the panel
+            case 'y': shell_on_gesture(Gesture::Tap, 180, 206); break;  // LIGHTS in the panel
+            case 'z': shell_on_gesture(Gesture::LongPress, 180, 204); break;  // holds the button of the RESET page
             case 'i': shell_on_gesture(Gesture::Tap, 180, 111); break;  // first row of a page
             case 'j': shell_on_gesture(Gesture::Tap, 180, 147); break;  // second one; 'm' taps the third
             case 'x': leds_test_pattern(); break;
