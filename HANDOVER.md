@@ -17,6 +17,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - STAT › COMPUTER: figures sent once per second by [pipboy_pc.py](pc/pipboy_pc.py) over UDP. It broadcasts until the knob answers, then talks only to it. The format is in [pc_stats.h](firmware/lib/core/pc_stats.h).
 - SD card emptied of the manufacturer's files on 2026-12-25: about 499 MB free, only `/pipboy` and a Windows folder left. The PC keeps most of the originals in `JC3636K518CN_knob_EN/TF Card` (not in Git).
 - HEALTH counters and weekly chart; interface in English and Spanish.
+- STAT › SYSTEM › WI-FI: list of networks, [keyboard](firmware/lib/core/keyboard.h) (keys in three quarters of the screen, text in the top one, as the user asked; the knob moves the cursor), CONNECT and FORGET. A network is stored only once it has connected, and goes first. The keyboard is a separate piece, ready for messages. While a password is typed the log leaves out where the screen is touched, and screenshots show asterisks.
 - SETTINGS › RESET: holding the button erases Wi-Fi, pairings and settings and keeps the SD card and HEALTH. Tested on 2026-12-27 by reading the settings memory before and after: no password, network name or pairing was left. The PC keeps retrying with its old pairing until PIPBOY-KNOB is removed in Windows.
 
 - PC mode over USB and over Bluetooth: volume, mute, media keys and EXIT. Over Bluetooth the phone and the PC stay connected together.
@@ -53,7 +54,7 @@ Internet radio over Wi-Fi **does play** on the headphones with no cable and no P
 
 ## Next steps, in order
 
-1. **Wi-Fi setup on the knob**, asked for by the user on 2026-12-27: scan for networks, choose one and type its password from STAT › SYSTEM › WI-FI. After a RESET the only way back today is `wifi.txt`. Still open: a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
+1. **Confirm the Wi-Fi setup by hand** (loaded on 2026-12-27): typing with a finger, a right and a wrong password, and FORGET. Checked over USB only: scan, keyboard pages, BACK, and a saved network out of range (it says so and returns to the usual one). Also open: a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
 2. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
 3. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
 4. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.

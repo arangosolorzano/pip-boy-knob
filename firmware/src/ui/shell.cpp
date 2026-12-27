@@ -57,6 +57,7 @@ lv_obj_t* g_modal = nullptr;
 void (*g_modal_knob)(int) = nullptr;
 void (*g_modal_tap)(lv_obj_t*) = nullptr;
 void (*g_modal_hold)(lv_obj_t*) = nullptr;
+lv_point_t g_touch_point = {};
 
 // --- Quick panel ---
 enum PanelRow { PANEL_BRIGHTNESS, PANEL_CRT, PANEL_THEME, PANEL_LIGHTS, PANEL_LANGUAGE, PANEL_RESET, PANEL_ROWS };
@@ -488,6 +489,7 @@ void shell_close_modal() {
 }
 
 lv_obj_t* shell_modal() { return g_modal; }
+lv_point_t shell_touch_point() { return g_touch_point; }
 
 void shell_hide_toast() {
     if (g_toast_timer) hide_toast(g_toast_timer);
@@ -572,7 +574,7 @@ void shell_set_status_tap_cb(void (*cb)()) { g_status_tap_cb = cb; }
 
 void shell_on_gesture(Gesture g, int x0, int y0) {
     if (g == Gesture::None) return;
-    lv_point_t pt = {x0, y0};
+    lv_point_t pt = g_touch_point = {x0, y0};
     lv_obj_t* hit = lv_indev_search_obj(g_screen, &pt);
     if (g_modal) {
         if (g == Gesture::Tap && hit && g_modal_tap) g_modal_tap(hit);

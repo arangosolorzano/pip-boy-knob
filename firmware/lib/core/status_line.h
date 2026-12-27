@@ -13,6 +13,10 @@ enum class WifiState { NoConfig, Connecting, Offline, Connected };
 #define ICON_WIFI_3 "\xEE\x80\x86"
 #define ICON_WIFI_4 "\xEE\x80\x87"
 #define ICON_WIFI_OFF "\xEE\x80\x88"
+#define ICON_LOCK "\xEE\x80\x89"
+#define ICON_DELETE "\xEE\x80\x8A"
+#define ICON_SHIFT "\xEE\x80\x8B"
+#define ICON_SHIFT_LOCK "\xEE\x80\x8C"
 // In font_media_36.
 #define ICON_PREV "\xEE\x80\x90"
 #define ICON_PLAY "\xEE\x80\x91"
@@ -25,6 +29,8 @@ std::string status_left(bool usb, int battery_percent, bool bluetooth);
 
 // Who is connected over Bluetooth, for STAT > SYSTEM: the icon does not tell the phone from the PC.
 std::string bluetooth_summary(bool phone, bool pc);
+
+const char* wifi_icon(int rssi);  // bars for a signal in dBm
 
 // Right part: card (only if missing), Wi-Fi bars from the signal in dBm (struck through without a network) and time ("" if unknown).
 std::string status_right(bool sd_ok, bool wifi, int rssi, const std::string& time);

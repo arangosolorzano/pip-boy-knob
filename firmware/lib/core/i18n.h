@@ -51,6 +51,13 @@ enum class Lang { En, Es, Count };
     X(Reset, "RESET", "RESTABLECER") X(HoldReset, "HOLD TO ERASE", "MANTÉN = BORRAR") X(Cancel, "CANCEL", "CANCELAR") \
     X(ResetBody, "Erases Wi-Fi, pairings and settings. The SD card and HEALTH stay.", \
       "Borra Wi-Fi, emparejamientos y ajustes. La tarjeta SD y SALUD se quedan.") \
+    /* Keyboard and Wi-Fi networks */ \
+    X(Space, "SPACE", "ESPACIO") X(Back, "BACK", "VOLVER") X(Scanning, "Scanning...", "Buscando...") \
+    X(ScanAgain, "SCAN AGAIN", "BUSCAR OTRA VEZ") X(TapNetwork, "Tap a network", "Toca una red") \
+    X(Connect, "CONNECT", "CONECTAR") X(Forget, "FORGET", "OLVIDAR") X(Saved, "Saved", "Guardada") \
+    X(Connecting, "Connecting...", "Conectando...") X(BadPassword, "Check the password", "Revisa la clave") \
+    X(ShortPassword, "At least 8 characters", "Al menos 8 caracteres") X(NotFound, "Network not found", "Red no encontrada") \
+    X(NoAnswer, "No connection", "Sin conexión") X(NotSaved, "Connected, but not saved", "Conectada, pero sin guardar") \
     /* Status and notices */ \
     X(NoSd, "NO SD", "SIN SD") X(Connected, "Connected", "Conectado") X(Disconnected, "Disconnected", "Desconectado") \
     X(PairCode, "CODE %06u", "CLAVE %06u") X(PairHint, "Type it on your phone", "Escríbela en el móvil") \

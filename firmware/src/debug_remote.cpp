@@ -11,6 +11,7 @@
 #include "hal/storage.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
+#include "ui/keyboard_view.h"
 #include "ui/shell.h"
 
 namespace {
@@ -18,7 +19,9 @@ namespace {
 std::atomic<bool> g_busy{false};
 
 void send_snapshot() {
+    keyboard_view_mask(true);  // a password must not leave the board in a screenshot
     lv_draw_buf_t* snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+    keyboard_view_mask(false);
     if (!snap) {
         Serial.println("[remote] snapshot FAILED");
         return;
@@ -63,6 +66,14 @@ void remove_card_folder() {
     Serial.printf("\n[remote] delete %s %s\n", name.c_str(), ok ? "OK" : "FAILED");
 }
 
+// "T<x>,<y>\n": taps any point.
+void tap_point() {
+    Serial.setTimeout(200);
+    const String at = Serial.readStringUntil('\n');
+    const int comma = at.indexOf(',');
+    if (comma > 0) shell_on_gesture(Gesture::Tap, at.substring(0, comma).toInt(), at.substring(comma + 1).toInt());
+}
+
 void poll_cb(lv_timer_t*) {
     while (Serial.available()) {
         switch (Serial.read()) {
@@ -90,6 +101,7 @@ void poll_cb(lv_timer_t*) {
             case 'n': shell_toast("NOTICE", "Test message: áéíóú ñ ¿? ¡!", 3000); break;
             case 'p': send_snapshot(); break;
             case 'f': storage_log_files(); break;
+            case 'T': tap_point(); break;
             case 'D': remove_card_folder(); break;
             case 'W': receive_config(); break;
             default: break;

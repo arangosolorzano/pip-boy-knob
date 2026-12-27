@@ -12,10 +12,13 @@ std::string bluetooth_summary(bool phone, bool pc) {
     return std::string(tr(Txt::Phone)) + (pc ? "+PC" : "");
 }
 
+const char* wifi_icon(int rssi) {
+    return rssi >= -55 ? ICON_WIFI_4 : rssi >= -67 ? ICON_WIFI_3 : rssi >= -75 ? ICON_WIFI_2 : ICON_WIFI_1;
+}
+
 std::string status_right(bool sd_ok, bool wifi, int rssi, const std::string& time) {
     std::string out = sd_ok ? "" : std::string(tr(Txt::NoSd)) + "  ·  ";
-    if (!wifi) out += ICON_WIFI_OFF;
-    else out += rssi >= -55 ? ICON_WIFI_4 : rssi >= -67 ? ICON_WIFI_3 : rssi >= -75 ? ICON_WIFI_2 : ICON_WIFI_1;
+    out += wifi ? wifi_icon(rssi) : ICON_WIFI_OFF;
     if (!time.empty()) out += "  ·  " + time;
     return out;
 }

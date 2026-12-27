@@ -44,6 +44,26 @@ def bars(level):
     return draw
 
 
+def lock(d):
+    d.arc([4 * K, 2 * K, 12 * K, 14 * K], 180, 360, fill=255, width=int(2 * K))
+    d.rectangle([2.5 * K, 8.5 * K, 13.5 * K, 18 * K], fill=255)
+    d.ellipse([6.8 * K, 11.6 * K, 9.2 * K, 14 * K], fill=0)
+
+
+def delete(d):
+    line(d, [(1.2, 10), (5.5, 4.5), (14.8, 4.5), (14.8, 15.5), (5.5, 15.5), (1.2, 10)], 1.5)
+    line(d, [(7.2, 7.6), (12, 12.4)], 1.5)
+    line(d, [(12, 7.6), (7.2, 12.4)], 1.5)
+
+
+def shift(locked):
+    def draw(d):
+        line(d, [(8, 2.5), (14.5, 9.5), (11, 9.5), (11, 14.5), (5, 14.5), (5, 9.5), (1.5, 9.5), (8, 2.5)], 1.5)
+        if locked:
+            line(d, [(4.5, 18.3), (11.5, 18.3)], 1.6)
+    return draw
+
+
 def media(kind):
     def draw(d):
         def tri(x0, x1):  # points towards x1
@@ -99,7 +119,8 @@ def write_font(name, first, glyphs, w, h, line_height, base_line, ofs_y):
 
 # The order is that of the ICON_* in lib/core/status_line.h.
 status = [render(d, off, W, H) for d, off in ((bluetooth, 0), (bluetooth, 1), (usb, 0), (usb, 1), (bars(1), 0),
-                                              (bars(2), 0), (bars(3), 0), (bars(4), 0), (bars(4), 1))]
+                                              (bars(2), 0), (bars(3), 0), (bars(4), 0), (bars(4), 1),
+                                              (lock, 0), (delete, 0), (shift(False), 0), (shift(True), 0))]
 buttons = [render(media(k), 0, 36, 36) for k in ("prev", "play", "pause", "next", "play_pause")]
 write_font("font_icons_20", 0xE000, status, W, H, 24, 5, -3)
 write_font("font_media_36", 0xE010, buttons, 36, 36, 36, 0, 0)

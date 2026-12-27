@@ -28,6 +28,7 @@
 #include "ui/reset_view.h"
 #include "ui/shell.h"
 #include "ui/weather_view.h"
+#include "ui/wifi_view.h"
 
 namespace {
 
@@ -66,6 +67,7 @@ void on_sys_tap(SysRow row) {
     if (row == SYS_AUDIO) audio_test_beeps();
     if (row == SYS_MIC) audio_test_mic();
     if (row == SYS_BLUETOOTH) pc_view_ask();
+    if (row == SYS_WIFI) wifi_view_show();
 }
 
 // Shows each step of the sound tests on screen.
@@ -116,6 +118,7 @@ void setup() {
     radio_view_begin();
     pc_view_begin();
     reset_view_begin();
+    wifi_view_begin();
     chronos_begin("PIPBOY-KNOB");
     if (!audio_begin()) Serial.println("PIPBOY audio task FAILED");
     radio_begin();  // after the audio, which owns the output

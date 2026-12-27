@@ -25,6 +25,7 @@ bool g_pressed = false;
 int g_x0 = 0, g_y0 = 0, g_x = 0, g_y = 0;
 uint32_t g_t0 = 0;
 void (*g_gesture_cb)(Gesture, int, int) = nullptr;
+bool g_private = false;
 
 void IRAM_ATTR on_touch_irq(esp_lcd_touch_handle_t) { g_irq = true; }
 
@@ -58,7 +59,7 @@ void read_cb(lv_indev_t*, lv_indev_data_t* data) {
             g_pressed = false;
             const uint32_t dur = now - g_t0;
             const Gesture g = classify_gesture(g_x0, g_y0, g_x, g_y, dur);
-            Serial.printf("[touch] %d,%d -> %d,%d %u ms: %s\n", g_x0, g_y0, g_x, g_y, (unsigned)dur, gesture_name(g));
+            if (!g_private) Serial.printf("[touch] %d,%d -> %d,%d %u ms: %s\n", g_x0, g_y0, g_x, g_y, (unsigned)dur, gesture_name(g));
             if (g_gesture_cb) g_gesture_cb(g, g_x0, g_y0);
         }
         data->state = LV_INDEV_STATE_RELEASED;
@@ -68,6 +69,8 @@ void read_cb(lv_indev_t*, lv_indev_data_t* data) {
 }
 
 }  // namespace
+
+void touch_set_private(bool on) { g_private = on; }
 
 bool touch_begin() {
     // Wire creates the bus (new I2C driver); the touch controller and the DRV2605 share it.

@@ -6,4 +6,6 @@
 bool touch_begin();
 
 // x0, y0: where the gesture started. The callback runs on finger release, from the LVGL task: it may touch LVGL objects.
+// While a password is typed, the log does not say where the screen was touched.
+void touch_set_private(bool on);
 void touch_set_gesture_cb(void (*cb)(Gesture g, int x0, int y0));
