@@ -47,12 +47,21 @@ It uses the Chronos app and the ChronosESP32 library.
 
 ## AI by voice
 
-Proposed, not started. The user talks to the knob and hears the answer; the text also shows on the screen.
+Being designed. The user talks to the knob and hears the answer, which also shows on the screen. **The knob talks to the AI by itself.** The PC or the phone is only used once, to sign in or enter a key.
 
-- The knob records and plays. A program on the PC transcribes, asks the AI and turns the answer into speech, because an encrypted connection needs more internal memory than the knob has free.
-- Signing in with an account happens in the provider's own tool on the PC, never on the knob. Anthropic lets a user sign in to the unmodified Claude Code with their subscription, but [does not let](https://code.claude.com/docs/en/legal-and-compliance) other programs offer that login or handle its credentials. The equivalent for ChatGPT and Gemini is still to be checked.
-- Alternative without a subscription tool: any OpenAI-compatible server, such as llama.cpp or Ollama, through `POST /v1/chat/completions`.
-- Failures must show on the screen and leave the interface fluid.
+- **Encrypted connections work** with the mbedTLS memory moved to PSRAM (`mbedtls_platform_set_calloc_free`). Measured on 2026-12-27 against Google, OpenAI, OpenRouter and Anthropic: 1.4 to 2 s to connect, 0.2 s for the next request on the same connection (Google), and 2.5 KB of internal memory while it is open. Not measured yet with the radio playing or while sending audio.
+- **Away from home** the phone's hotspot is one more saved Wi-Fi network.
+- **Setup:** a small page served by the knob, opened from a PC or phone on the same network. It must ask for a code shown on the knob's screen. Keys are kept in the knob unencrypted, never in Git or the log, and RESET erases them.
+- Each owner chooses a provider:
+
+| Provider | How it connects | Cost | Notes |
+|---|---|---|---|
+| Gemini | API key from Google AI Studio | Free tier on several models | Covers audio input. On the free tier Google may use the content to improve its products. Google account login is for Google's own tools; people have reported blocks after using it elsewhere |
+| ChatGPT | [Sign in with ChatGPT](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt), or an API key | The user's Plus or Pro plan | Open to open-source projects and personal ones that run locally. The login returns to `127.0.0.1`, so it needs a small program on a PC. Whether it covers transcription is not known |
+| Claude | API key | Pay per use | [No subscription login](https://code.claude.com/docs/en/legal-and-compliance) in other programs |
+| OpenRouter | [Login](https://openrouter.ai/docs/guides/overview/auth/oauth) or API key | Has free models | Many models with one key |
+| Groq | API key | Has a free plan | Open models and Whisper transcription; [the published limits](https://console.groq.com/docs/rate-limits) are low |
+| Own server | Address | Free | llama.cpp, Ollama or any OpenAI-compatible one |
 
 ## Roadmap
 
@@ -66,7 +75,7 @@ Proposed, not started. The user talks to the knob and hears the answer; the text
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |
-| AI by voice | Proposed |
+| AI by voice | Being designed |
 | PC statistics screen | Working: load, memory, GPU temperature, network. CPU temperature and graphs planned |
 | Internet radio | Working: MP3 over plain HTTP, three stations in `lib/core/stations.h` |
 | Music from the SD card | Planned |

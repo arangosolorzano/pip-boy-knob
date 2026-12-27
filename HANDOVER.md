@@ -58,7 +58,7 @@ The user wants what we have polished to the maximum before the Android app is st
 
 1. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
 2. **Steps in HEALTH.** Samsung Health, Garmin Connect and Google Health all write to Health Connect on the phone, so one source covers them. [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) reads it and posts JSON to any address (`daily_totals[].steps`); it is free from GitHub or F-Droid, and plain HTTP on the home network needs "Allow plain HTTP webhooks". The knob needs a small HTTP endpoint. Not tried yet.
-3. **AI by voice** (the user's choice: typing on the knob is uncomfortable): microphone, transcription, answer through the speaker or wired headphones. See [design.md](docs/design.md#ai-by-voice).
+3. **AI by voice**, working without the PC; the PC or phone only to sign in, and the owner chooses the provider (user decisions of 2026-12-27). Encrypted connections from the knob are proven. Providers and terms in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
 4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
 5. **Smaller:** phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
 6. **Later, by decision of the user:** our own Android app to replace Chronos.
@@ -100,7 +100,7 @@ The tests are built with `python -m platformio run` in their folder, with `PLATF
 - **Radio:** [radio_player.cpp](firmware/src/net/radio_player.cpp) logs `[radio] ... buffer= decode= underruns=` every 5 s. Decoding takes 6 to 15% of core 0 and playing takes about 11 KB of internal memory. Only plain HTTP MP3 works. The volume never goes above half scale, to protect the ears.
 - **A far radio server runs dry:** the prebuilt network stack keeps 5760 bytes in flight, so 265 ms away gives about 14 KB/s and 128 kbps needs 16. `underruns=` in the log goes up. Look for the same station on port 80.
 - The radio and the sound tests share the headphone output: the tests stop the radio.
-- **No room for TLS.** It needs over 32 KB of internal memory, so the weather uses plain HTTP with the location rounded to about 1 km.
+- **TLS needs its memory in PSRAM.** By default it asks for over 32 KB of internal memory, which is not there. `mbedtls_platform_set_calloc_free` moves it; the test is in `.pipboy-build\tls_spike.cpp`. The weather still uses plain HTTP with the location rounded to about 1 km.
 - **The log's `fps` drops when nothing moves:** the bright line now rests 4 to 20 seconds between passes. Measure with `remote.py fps:16`.
 - **Screenshots do not show the scanlines or the noise:** both are added when sending to the panel. The CRT slider controls both; 0 turns them off.
 - **No port?** Try another data cable or USB port and check that the USB icon is not struck through. Flipping the connector changes nothing on this board. PC mode over USB also hides the port.
