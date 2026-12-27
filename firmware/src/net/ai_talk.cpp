@@ -7,6 +7,8 @@
 #include <esp_transport.h>
 #include <esp_transport_ssl.h>
 #include <esp_transport_ws.h>
+#include <esp_wifi.h>
+#include <lwip/sockets.h>
 #include <mbedtls/platform.h>
 
 #include <algorithm>
@@ -22,6 +24,10 @@
 #include "radio_player.h"
 #include "stations.h"
 #include "wifi_manager.h"
+
+// From the coexistence library of ESP-IDF, which does not publish them in a header.
+extern "C" esp_err_t coex_enable(void);
+extern "C" void coex_disable(void);
 
 namespace {
 
@@ -55,6 +61,19 @@ struct Buffers {
 void* tls_calloc(size_t n, size_t size) { return heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
 void tls_free(void* p) { heap_caps_free(p); }
 
+// Sharing the radio with Bluetooth makes Wi-Fi sleep between turns: messages wait up to 160 ms and 5 s of microphone
+// take 5.5 to go out. Awake they wait 12 ms. The Bluetooth link holds meanwhile. Awake is only allowed without sharing.
+struct WifiAwake {
+    WifiAwake() {
+        coex_disable();
+        if (esp_wifi_set_ps(WIFI_PS_NONE) != ESP_OK) Serial.println("[ai] Wi-Fi awake FAILED");
+    }
+    ~WifiAwake() {
+        esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+        coex_enable();
+    }
+};
+
 std::string instructions() {
     std::string s =
         "You are the voice of a small round device styled after a Pip-Boy. Everything you say is spoken aloud: answer in "
@@ -71,6 +90,7 @@ public:
     explicit Conversation(const Buffers& b) : b_(b), ring_(b.voice, kVoice) {}
 
     AiError run() {
+        const WifiAwake awake;
         AiError e = open();
         if (e == AiError::None && !audio_out_open(kGeminiOutRate)) e = AiError::Sound;
         if (e == AiError::None) {
@@ -112,6 +132,10 @@ private:
             return gemini_error(status, "");
         }
         connected_ = true;
+        // Each message goes out in two writes: without this the second may wait for the answer to the first.
+        const int on = 1;
+        if (setsockopt(esp_transport_get_socket(ws_), IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on)) != 0)
+            Serial.println("[ai] TCP_NODELAY FAILED");
         if (!send(gemini_setup(instructions(), language() == Lang::Es ? "es" : "en-US"))) return AiError::Lost;
         while (g_wanted && !ready_ && millis() - t0 < kReadyMs + 10000) {
             if (!receive(100)) return error_;
@@ -137,7 +161,9 @@ private:
     // The text is masked in place while it is sent, so it must be in RAM.
     bool send(char* text, size_t n) {
         last_sent_ = millis();
-        if (esp_transport_ws_send_raw(ws_, frame(WS_TRANSPORT_OPCODES_TEXT), text, n, kNetMs) >= 0) return true;
+        const int sent = esp_transport_ws_send_raw(ws_, frame(WS_TRANSPORT_OPCODES_TEXT), text, n, kNetMs);
+        slowest_ = std::max<uint32_t>(slowest_, millis() - last_sent_);
+        if (sent >= 0) return true;
         Serial.println("[ai] sending FAILED");
         return false;
     }
@@ -244,7 +270,8 @@ private:
     // What the microphone kept while the speaker was talking is thrown away.
     void listen() {
         while (mic_read(b_.mic, kMicFrames, 0) > 0) {}
-        last_word_ = millis();
+        last_word_ = window_ = millis();
+        blocks_ = 0;
         g_state = AiState::Listening;
     }
 
@@ -254,8 +281,13 @@ private:
         mic_.process(b_.mic, n, b_.mono);
         peak_ = std::max(peak_, mic_.peak());
         if (++blocks_ % 125 == 0) {
-            Serial.printf("[ai] listening, mic peak=%d stack=%u\n", peak_, (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+            // 125 blocks are 5000 ms of sound: more than that means the network is not keeping up.
+            Serial.printf("[ai] listening, mic peak=%d, 5000 ms in %u, slowest=%u ms, stack=%u\n", peak_,
+                          (unsigned)(millis() - window_), (unsigned)slowest_,
+                          (unsigned)uxTaskGetStackHighWaterMark(nullptr));
             peak_ = 0;
+            slowest_ = 0;
+            window_ = millis();
         }
         return send(b_.up, gemini_audio(b_.mono, n, b_.up));
     }
@@ -293,7 +325,7 @@ private:
     bool connected_ = false, ready_ = false, closing_ = false, turn_done_ = false, answered_ = true;
     size_t size_ = 0;
     int frame_got_ = 0, peak_ = 0, blocks_ = 0;
-    uint32_t last_word_ = 0, last_sent_ = 0;
+    uint32_t last_word_ = 0, last_sent_ = 0, slowest_ = 0, window_ = 0;
     AiError error_ = AiError::Lost;
 };
 

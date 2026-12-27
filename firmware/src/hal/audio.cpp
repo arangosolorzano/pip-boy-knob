@@ -4,6 +4,8 @@
 #include <driver/i2s_pdm.h>
 #include <driver/i2s_std.h>
 #include <esp_heap_caps.h>
+#include <freertos/idf_additions.h>
+#include <freertos/stream_buffer.h>
 
 #include <atomic>
 
@@ -15,6 +17,8 @@ namespace {
 constexpr int kOutRate = 48000;
 constexpr int kMicRate = 16000;
 constexpr int kUpsample = kOutRate / kMicRate;
+constexpr int kMicBlock = 160;                     // 10 ms
+constexpr size_t kMicBuffer = kMicRate * 4;        // 1 s: what a slow network may hold up a conversation
 constexpr int kRecordFrames = kMicRate * 3;
 constexpr int kMicSettleFrames = kMicRate / 3;  // the PDM microphone takes time to settle
 // The DAC outputs 2.1 V at full scale, too much for headphones: levels stay far below.
@@ -30,12 +34,16 @@ std::atomic<AudioState> g_state{AudioState::Idle};
 i2s_chan_handle_t g_tx = nullptr;
 SemaphoreHandle_t g_output = nullptr;  // taken while the output is open
 i2s_chan_handle_t g_rx = nullptr;
-std::atomic<bool> g_mic_open{false};
+std::atomic<bool> g_mic_open{false}, g_mic_run{false};
+StreamBufferHandle_t g_mic_buffer = nullptr;
+TaskHandle_t g_mic_task = nullptr;
+SemaphoreHandle_t g_mic_done = nullptr;
 
 bool start_output(int rate) {
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);  // PDM only exists on I2S0
     chan.auto_clear = true;  // silence when no data arrives
-    chan.dma_desc_num = 8;  // 40 ms at 48 kHz: enough to ride out the other tasks
+    // 40 ms: enough to ride out the other tasks. No more, it is internal memory and an AI conversation leaves little.
+    chan.dma_desc_num = rate > kOutRate / 2 ? 8 : 4;
     if (i2s_new_channel(&chan, &g_tx, nullptr) != ESP_OK) return false;
     i2s_std_config_t cfg = {};
     cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(static_cast<uint32_t>(rate));
@@ -105,48 +113,93 @@ bool run_beeps() {
     return true;
 }
 
-}  // namespace
-
-bool mic_open() {
-    if (g_mic_open.exchange(true)) return false;
-    i2s_chan_handle_t rx = nullptr;
-    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-    chan.dma_frame_num = 480;  // 180 ms: what a slow network may hold up a conversation
-    if (i2s_new_channel(&chan, nullptr, &rx) != ESP_OK) {
-        g_mic_open = false;
-        return false;
+// Moves the microphone to PSRAM as it arrives, so its internal memory can be small. When there is no room, the whole
+// block is lost: half a sample would turn everything after it into noise.
+void mic_task(void*) {
+    int16_t block[kMicBlock * 2];
+    while (g_mic_run) {
+        size_t got = 0;
+        i2s_channel_read(g_rx, block, sizeof(block), &got, 100);
+        if (got && xStreamBufferSpacesAvailable(g_mic_buffer) >= got) xStreamBufferSend(g_mic_buffer, block, got, 0);
     }
+    xSemaphoreGive(g_mic_done);
+    vTaskSuspend(nullptr);  // stop_mic deletes it
+}
+
+bool start_mic() {
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    chan.dma_desc_num = 4;
+    chan.dma_frame_num = kMicBlock;
+    if (i2s_new_channel(&chan, nullptr, &g_rx) != ESP_OK) return false;
     i2s_pdm_rx_config_t cfg = {};
     cfg.clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(kMicRate);
     // Both channels: the microphone only talks on one, so there is no need to know which.
     cfg.slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
     cfg.gpio_cfg.clk = static_cast<gpio_num_t>(pins::MIC_CLK);
     cfg.gpio_cfg.din = static_cast<gpio_num_t>(pins::MIC_DATA);
-    if (i2s_channel_init_pdm_rx_mode(rx, &cfg) != ESP_OK || i2s_channel_enable(rx) != ESP_OK) {
-        i2s_del_channel(rx);
-        g_mic_open = false;
-        return false;
+    if (i2s_channel_init_pdm_rx_mode(g_rx, &cfg) != ESP_OK || i2s_channel_enable(g_rx) != ESP_OK) return false;
+    g_mic_buffer = xStreamBufferCreateWithCaps(kMicBuffer + 1, 1, MALLOC_CAP_SPIRAM);
+    if (!g_mic_buffer) return false;
+    g_mic_run = true;
+    if (xTaskCreatePinnedToCoreWithCaps(mic_task, "mic", 4096, nullptr, 5, &g_mic_task, 0, MALLOC_CAP_SPIRAM) == pdPASS)
+        return true;
+    g_mic_task = nullptr;
+    return false;
+}
+
+// Also undoes a start that stopped halfway.
+void stop_mic() {
+    if (g_mic_task) {
+        g_mic_run = false;
+        xSemaphoreTake(g_mic_done, portMAX_DELAY);
+        vTaskDeleteWithCaps(g_mic_task);
+        g_mic_task = nullptr;
     }
-    g_rx = rx;
-    int16_t trash[64 * 2];
-    for (int left = kMicSettleFrames; left > 0;) {
-        const int got = mic_read(trash, 64, 1000);
-        if (got <= 0) break;
-        left -= got;
+    if (g_rx) {
+        i2s_channel_disable(g_rx);  // harmless if it was not enabled
+        i2s_del_channel(g_rx);
+        g_rx = nullptr;
     }
-    return true;
+    if (g_mic_buffer) {
+        vStreamBufferDeleteWithCaps(g_mic_buffer);
+        g_mic_buffer = nullptr;
+    }
+}
+
+}  // namespace
+
+bool mic_open() {
+    if (g_mic_open.exchange(true)) return false;
+    if (start_mic()) {
+        int16_t trash[64 * 2];
+        for (int left = kMicSettleFrames; left > 0;) {
+            const int got = mic_read(trash, 64, 1000);
+            if (got <= 0) break;
+            left -= got;
+        }
+        return true;
+    }
+    Serial.printf("[audio] microphone FAILED, dma free=%u block=%u\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+    stop_mic();
+    g_mic_open = false;
+    return false;
 }
 
 int mic_read(int16_t* stereo, int frames, int timeout_ms) {
+    auto* out = reinterpret_cast<uint8_t*>(stereo);
+    const size_t want = frames * 4;
+    const uint32_t t0 = millis();
     size_t got = 0;
-    i2s_channel_read(g_rx, stereo, frames * 4, &got, timeout_ms);
-    return got / 4;
+    for (;;) {
+        const int left = timeout_ms - static_cast<int>(millis() - t0);
+        got += xStreamBufferReceive(g_mic_buffer, out + got, want - got, left > 0 ? pdMS_TO_TICKS(left) : 0);
+        if (got == want || left <= 0) return got / 4;
+    }
 }
 
 void mic_close() {
-    i2s_channel_disable(g_rx);
-    i2s_del_channel(g_rx);
-    g_rx = nullptr;
+    stop_mic();
     g_mic_open = false;
 }
 
@@ -225,7 +278,8 @@ void audio_out_close() {
 
 bool audio_begin() {
     g_output = xSemaphoreCreateBinary();
-    if (!g_output) return false;
+    g_mic_done = xSemaphoreCreateBinary();
+    if (!g_output || !g_mic_done) return false;
     pinMode(pins::SPEAKER_EN, OUTPUT);
     digitalWrite(pins::SPEAKER_EN, LOW);
     xSemaphoreGive(g_output);

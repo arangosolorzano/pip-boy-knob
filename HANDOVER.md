@@ -2,7 +2,7 @@
 
 Read this first when resuming work. Keep it short: update "Where we are" and "Next steps" at the end of each session, and delete what is done.
 
-*Last updated: 2026-12-27.*
+*Last updated: 2026-12-28.*
 
 ## Where we are
 
@@ -58,10 +58,9 @@ The AI commits are only on this PC, not on GitHub yet: ask before pushing.
 
 The user wants what we have polished to the maximum before the Android app is started.
 
-1. **AI by voice: first real conversation.** The AI tab, the setup page and the encrypted connection to Gemini Live are written and loaded on the knob; no key is stored in it. Checked on the board with a made-up key: Google rejects it in about a second and the screen says so. **Nobody has talked to it yet.**
-   - The user creates a **new** Gemini key (the first one was pasted into the chat by mistake and should be deleted in AI Studio), taps AI › SET UP and opens the address on the PC. The address and the code only show after tapping SET UP, and the code changes every time. The key never goes through the chat.
-   - Then tap the screen, wait for LISTENING and speak. Record the log meanwhile: the `[ai]` lines give the time to connect, the microphone peak and why it ended, never what is said.
-   - Untested: that a tap by finger opens SET UP (only done over USB), the microphone going up, the voice coming back, volume, echo, and internal memory during a conversation. `kMicGain` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp) is a guess.
+1. **AI by voice: first real conversation.** The user's own key is stored in the knob and Gemini accepts it (ready in about 2 s). On 2026-12-28 the microphone was fixed (see Traps) and is sent in real time. **Still to be heard: a spoken question and its answer.**
+   - Record the log meanwhile: the `[ai]` lines give the time to connect, the microphone peak, the pace (`5000 ms in` should stay at 5000) and why it ended, never what is said. A quiet room gives a peak of 300 to 600.
+   - Untested: the voice coming back, volume, echo, and whether the phone's Bluetooth link holds during a conversation (the PC's does). `kMicGain` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp) is a guess.
    - Afterwards: push to GitHub, then ChatGPT and the rest, in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
 2. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
 3. **Steps in HEALTH.** Samsung Health, Garmin Connect and Google Health all write to Health Connect on the phone, so one source covers them. [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) reads it and posts JSON to any address (`daily_totals[].steps`); it is free from GitHub or F-Droid, and plain HTTP on the home network needs "Allow plain HTTP webhooks". The knob needs a small HTTP endpoint. Not tried yet.
@@ -108,6 +107,9 @@ The tests are built with `python -m platformio run` in their folder, with `PLATF
 - **A far radio server runs dry:** the prebuilt network stack keeps 5760 bytes in flight, so 265 ms away gives about 14 KB/s and 128 kbps needs 16. `underruns=` in the log goes up. Look for the same station on port 80.
 - The radio and the sound tests share the headphone output: the tests stop the radio.
 - **TLS needs its memory in PSRAM.** By default it asks for over 32 KB of internal memory, which is not there. `mbedtls_platform_set_calloc_free` moves it; the test is in `.pipboy-build\tls_spike.cpp`. The weather still uses plain HTTP with the location rounded to about 1 km.
+- **Sound buffers must be internal memory**, and an AI conversation leaves about 20 KB. Keep them small: the microphone has 40 ms there and a task moves it to 1 s in PSRAM.
+- **`xStreamBufferCreateWithCaps(n)` holds n - 1 bytes.** Ask for one more, or a full buffer cuts samples in half and everything after is noise.
+- **Wi-Fi shared with Bluetooth waits up to 160 ms per message.** During a conversation `WifiAwake` turns sharing off and keeps Wi-Fi awake: 12 ms. `ESP_COEX_PREFER_WIFI` made no difference.
 - **File names in `lib/core` can hide the framework's:** a `base64.h` there broke HTTPClient.
 - **The log's `fps` drops when nothing moves:** the bright line now rests 4 to 20 seconds between passes. Measure with `remote.py fps:16`.
 - **Screenshots do not show the scanlines or the noise:** both are added when sending to the panel. The CRT slider controls both; 0 turns them off.

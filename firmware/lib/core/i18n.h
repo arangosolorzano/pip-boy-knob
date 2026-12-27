@@ -50,7 +50,7 @@ enum class Lang { En, Es, Count };
     X(AiBadKey, "The AI rejected the key", "La IA rechazó la clave") \
     X(AiQuota, "No free use left for now", "Sin uso disponible por ahora") \
     X(AiLost, "The connection was lost", "Se perdió la conexión") \
-    X(AiNoSound, "The sound is in use", "El sonido está en uso") \
+    X(AiNoSound, "The sound did not start", "El sonido no arrancó") \
     X(AiReady, "Ready: tap to talk", "Lista: toca para hablar") X(Code, "CODE", "CÓDIGO") \
     X(AiOpenPage, "Same Wi-Fi: scan or open", "Mismo Wi-Fi: escanea o abre") \
     /* AI setup page, in the browser */ \

@@ -16,6 +16,6 @@ void audio_out_write(const int16_t* stereo, int frames);  // blocks while the ou
 void audio_out_close();
 
 // The microphone as it comes: 16 kHz stereo with an offset (see MicTrack). Only one user at a time.
-bool mic_open();  // takes 1/3 s; false if somebody else is using it
+bool mic_open();  // takes 1/3 s; false if somebody else is using it or memory is short
 int mic_read(int16_t* stereo, int frames, int timeout_ms);  // frames read; fewer if the time runs out
 void mic_close();
