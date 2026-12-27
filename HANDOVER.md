@@ -54,13 +54,19 @@ Internet radio over Wi-Fi **does play** on the headphones with no cable and no P
 
 ## Next steps, in order
 
+The AI commits are only on this PC, not on GitHub yet: ask before pushing.
+
 The user wants what we have polished to the maximum before the Android app is started.
 
-1. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
-2. **Steps in HEALTH.** Samsung Health, Garmin Connect and Google Health all write to Health Connect on the phone, so one source covers them. [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) reads it and posts JSON to any address (`daily_totals[].steps`); it is free from GitHub or F-Droid, and plain HTTP on the home network needs "Allow plain HTTP webhooks". The knob needs a small HTTP endpoint. Not tried yet.
-3. **AI by voice: test a real conversation.** The AI tab, the setup page and the encrypted connection to Gemini Live are written. Checked on the board with a made-up key: Google rejects it in about a second and the screen says so. **Nobody has talked to it yet:** the microphone going up, the voice coming back, the volume, the echo and the internal memory during a conversation are untested, and so is `kMicGain` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp). Afterwards: ChatGPT and the rest, in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
+1. **AI by voice: first real conversation.** The AI tab, the setup page and the encrypted connection to Gemini Live are written and loaded on the knob; no key is stored in it. Checked on the board with a made-up key: Google rejects it in about a second and the screen says so. **Nobody has talked to it yet.**
+   - The user creates a **new** Gemini key (the first one was pasted into the chat by mistake and should be deleted in AI Studio), taps AI › SET UP and opens the address on the PC. The address and the code only show after tapping SET UP, and the code changes every time. The key never goes through the chat.
+   - Then tap the screen, wait for LISTENING and speak. Record the log meanwhile: the `[ai]` lines give the time to connect, the microphone peak and why it ended, never what is said.
+   - Untested: that a tap by finger opens SET UP (only done over USB), the microphone going up, the voice coming back, volume, echo, and internal memory during a conversation. `kMicGain` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp) is a guess.
+   - Afterwards: push to GitHub, then ChatGPT and the rest, in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
+2. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
+3. **Steps in HEALTH.** Samsung Health, Garmin Connect and Google Health all write to Health Connect on the phone, so one source covers them. [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) reads it and posts JSON to any address (`daily_totals[].steps`); it is free from GitHub or F-Droid, and plain HTTP on the home network needs "Allow plain HTTP webhooks". The knob needs a small HTTP endpoint. Not tried yet.
 4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
-5. **Smaller:** phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
+5. **Smaller:** one battery reading failed on 2026-12-27 (16 `adc oneshot read fail` lines in 0.2 s, then normal; cause unknown), phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
 6. **Later, by decision of the user:** our own Android app to replace Chronos.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
