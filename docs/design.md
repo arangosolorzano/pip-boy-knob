@@ -45,14 +45,14 @@ It uses the Chronos app and the ChronosESP32 library.
 - Not available: step count, and the list of pending reminders. Reminders only arrive when they go off.
 - An own Android app should replace it. It would also provide phone GPS, voice input and internet access through the phone.
 
-## AI terminal
+## AI by voice
 
-Planned, not started.
+Proposed, not started. The user talks to the knob and hears the answer; the text also shows on the screen.
 
-- `POST {AI_BASE_URL}/v1/chat/completions` with `stream: true`, on a core 0 task. Any OpenAI-compatible server should do, such as llama.cpp or Ollama.
-- Parser in `lib/core`, written test first: lines split between chunks, `[DONE]`, comments, UTF-8, a stream that ends early, and reasoning text (`reasoning_content` and `<think>` blocks) left out.
-- Timeouts: 5 s to connect and 20 s without tokens. On failure it shows an error and the interface stays fluid.
-- Settings come from `secrets.txt` on the SD card.
+- The knob records and plays. A program on the PC transcribes, asks the AI and turns the answer into speech, because an encrypted connection needs more internal memory than the knob has free.
+- Signing in with an account happens in the provider's own tool on the PC, never on the knob. Anthropic lets a user sign in to the unmodified Claude Code with their subscription, but [does not let](https://code.claude.com/docs/en/legal-and-compliance) other programs offer that login or handle its credentials. The equivalent for ChatGPT and Gemini is still to be checked.
+- Alternative without a subscription tool: any OpenAI-compatible server, such as llama.cpp or Ollama, through `POST /v1/chat/completions`.
+- Failures must show on the screen and leave the interface fluid.
 
 ## Roadmap
 
@@ -66,7 +66,7 @@ Planned, not started.
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |
-| AI terminal | Planned |
+| AI by voice | Proposed |
 | PC statistics screen | Working: load, memory, GPU temperature, network. CPU temperature and graphs planned |
 | Internet radio | Working: MP3 over plain HTTP, three stations in `lib/core/stations.h` |
 | Music from the SD card | Planned |

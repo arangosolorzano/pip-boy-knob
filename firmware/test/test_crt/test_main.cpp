@@ -116,6 +116,41 @@ void test_band_shifts_the_picture() {
         TEST_ASSERT_EQUAL_HEX16(kAmber, g_px[20 * kW + 50]);
     }
 }
+void test_glitch_moves_only_its_strip_and_leaves_an_echo() {
+    fill(g_px, kW * kH, 0);
+    g_px[3 * kW + 50] = g_px[20 * kW + 50] = kAmber;
+    uint32_t rnd = 1;
+    CrtNoise n;
+    n.slice[0] = {100, 10, 8};
+    TEST_ASSERT_TRUE(n.active());
+    crt_noise(g_px, kW, kH, 100, n, kAmber, rnd);
+    TEST_ASSERT_EQUAL_HEX16(kAmber, g_px[3 * kW + 58]);
+    const uint16_t echo = g_px[3 * kW + 50];
+    TEST_ASSERT_TRUE(echo != 0 && echo >> 11 < kAmber >> 11);
+    TEST_ASSERT_EQUAL(0, echo & 0x1F);  // no blue
+    TEST_ASSERT_EQUAL_HEX16(kAmber, g_px[20 * kW + 50]);
+    TEST_ASSERT_EQUAL(1, changed_rows(10, kH, 0));
+}
+void test_glitch_is_rare_short_and_small() {
+    CrtNoiseClock clock(4321);
+    int glitches = 0, frames = 0;
+    bool was = false;
+    for (uint32_t t = 0; t < 1200000; t += 33) {
+        const CrtNoise n = clock.update(t, 64);
+        if (n.glitch() && !was) ++glitches, frames = 0;
+        if (n.glitch()) {
+            TEST_ASSERT_LESS_THAN(12, ++frames);  // under 0.4 s
+            int rows = 0;
+            for (const CrtSlice& s : n.slice) {
+                TEST_ASSERT_TRUE(s.shift >= -14 && s.shift <= 14);
+                rows += s.h;
+            }
+            TEST_ASSERT_LESS_THAN(120, rows);  // never the whole picture
+        }
+        was = n.glitch();
+    }
+    TEST_ASSERT_TRUE(glitches >= 15 && glitches <= 60);  // 20 minutes
+}
 void test_noise_is_occasional_and_irregular() {
     CrtNoiseClock clock(1234);
     uint32_t start = 0, end = 0, longest = 0, shortest_gap = UINT32_MAX, longest_gap = 0, on = 0;
@@ -182,6 +217,8 @@ int main(int, char**) {
     RUN_TEST(test_grain_differs_between_frames);
     RUN_TEST(test_band_stays_in_its_rows);
     RUN_TEST(test_band_shifts_the_picture);
+    RUN_TEST(test_glitch_moves_only_its_strip_and_leaves_an_echo);
+    RUN_TEST(test_glitch_is_rare_short_and_small);
     RUN_TEST(test_noise_is_occasional_and_irregular);
     RUN_TEST(test_crt_at_zero_turns_the_noise_off);
     RUN_TEST(test_sweep_is_irregular_but_moderate);

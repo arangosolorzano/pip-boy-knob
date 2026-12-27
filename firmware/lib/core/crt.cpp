@@ -53,6 +53,22 @@ void grain_row(uint16_t* p, int width, int grain, uint16_t tint, uint32_t& rnd) 
     }
 }
 
+uint16_t brightest(uint16_t a, uint16_t b) {  // channel by channel
+    const auto top = [&](uint16_t mask) { return (a & mask) > (b & mask) ? a & mask : b & mask; };
+    return static_cast<uint16_t>(top(0xF800) | top(0x07E0) | top(0x001F));
+}
+
+// Moves the row and adds a dim copy of it, unmoved.
+void glitch_row(uint16_t* p, int width, int shift) {
+    static uint16_t still[360];
+    if (shift == 0 || width > 360) return;
+    memcpy(still, p, width * sizeof(*p));
+    shift_row(p, width, shift);
+    for (int x = 0; x < width; ++x) {
+        p[x] = brightest(p[x], mix(0, still[x], 77));  // 30%
+    }
+}
+
 }  // namespace
 
 void crt_noise(uint16_t* px, int width, int height, int y0, const CrtNoise& noise, uint16_t tint, uint32_t& rnd) {
@@ -62,6 +78,12 @@ void crt_noise(uint16_t* px, int width, int height, int y0, const CrtNoise& nois
         const int y = y0 + row;
         const bool band = y >= noise.band_y && y < noise.band_y + noise.band_h;
         if (band) shift_row(p, width, noise.shift);
+        for (const CrtSlice& s : noise.slice) {
+            if (y >= s.y && y < s.y + s.h) {
+                glitch_row(p, width, s.shift);
+                break;
+            }
+        }
         const int grain = band && noise.band_grain > noise.grain ? noise.band_grain : noise.grain;
         if (grain) grain_row(p, width, grain, tint, rnd);
     }
@@ -86,12 +108,22 @@ CrtNoise CrtNoiseClock::update(uint32_t now, uint8_t strength) {
     if (static_cast<int32_t>(now - change_ms_) >= 0) {
         on_ = !on_;
         change_ms_ = now + (on_ ? random(150, 1000) : random(2000, 9000));
-        const int kind = random(0, 9);  // mostly plain grain: the others stand out more
-        kind_ = kind < 5 ? Kind::Grain : kind < 8 ? Kind::Tear : Kind::Roll;
+        const int kind = random(0, 11);  // mostly plain grain: the others stand out more
+        kind_ = kind < 5 ? Kind::Grain : kind < 8 ? Kind::Tear : kind < 10 ? Kind::Roll : Kind::Glitch;
+        if (on_ && kind_ == Kind::Glitch) change_ms_ = slices_ms_ = now, change_ms_ += random(100, 300);
         band_y_ = random(20, 300);
         band_h_ = kind_ == Kind::Tear ? random(6, 24) : random(24, 60);
     }
     if (!on_ || strength == 0) return n;
+    if (kind_ == Kind::Glitch) {
+        if (static_cast<int32_t>(now - slices_ms_) >= 0) {  // they hold for a moment: jumps, not trembling
+            slices_ms_ = now + random(50, 120);
+            for (CrtSlice& s : slice_) s = {random(10, 330), random(4, 28), random(4, 14) * (random(0, 1) ? 1 : -1)};
+            if (random(0, 1)) slice_[2].h = 0;
+        }
+        for (int i = 0; i < CrtNoise::kSlices; ++i) n.slice[i] = slice_[i];
+        return n;
+    }
     const int level = strength * random(75, 125) / 100;  // flickers from frame to frame
     n.grain = static_cast<uint8_t>(1 + level / (kind_ == Kind::Grain ? 1 : 3));
     if (kind_ == Kind::Grain) return n;

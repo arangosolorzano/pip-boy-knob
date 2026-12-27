@@ -54,13 +54,14 @@ Internet radio over Wi-Fi **does play** on the headphones with no cable and no P
 
 ## Next steps, in order
 
-1. **Confirm the Wi-Fi setup by hand** (loaded on 2026-12-27): typing with a finger, a right and a wrong password, and FORGET. Checked over USB only: scan, keyboard pages, BACK, and a saved network out of range (it says so and returns to the usual one). Also open: a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
-2. **Confirm by hand, loaded on 2026-12-25:** the old TV noise and the irregular bright line look right and are not annoying; the PC question says VIA USB CABLE when it is the cable (VIA BLUETOOTH already seen).
-3. **Phone reconnection time.** It always came back on its own on 2026-12-25, but it varied: 13 s, about 2 minutes, and once more than 5. The knob was advertising normally meanwhile, with the radio on or off. Only worth a look if it bothers the user.
-4. **Steps in HEALTH.** Chronos does not send them. Idea: Life Dashboard Companion (Android, reads Health Connect) posting to a small HTTP endpoint on the knob.
-5. **AI terminal.** Streaming client for any OpenAI-compatible server; see [design.md](docs/design.md#ai-terminal).
-6. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
-7. **Our own Android app** to replace Chronos.
+The user wants what we have polished to the maximum before the Android app is started.
+
+1. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
+2. **Steps in HEALTH.** Samsung Health, Garmin Connect and Google Health all write to Health Connect on the phone, so one source covers them. [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) reads it and posts JSON to any address (`daily_totals[].steps`); it is free from GitHub or F-Droid, and plain HTTP on the home network needs "Allow plain HTTP webhooks". The knob needs a small HTTP endpoint. Not tried yet.
+3. **AI by voice** (the user's choice: typing on the knob is uncomfortable): microphone, transcription, answer through the speaker or wired headphones. See [design.md](docs/design.md#ai-by-voice).
+4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
+5. **Smaller:** phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
+6. **Later, by decision of the user:** our own Android app to replace Chronos.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
 
