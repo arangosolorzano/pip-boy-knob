@@ -24,7 +24,7 @@ constexpr int kCrtMax = 128;
 constexpr int kCrtStep = 8;
 
 constexpr Txt kTabNames[TAB_COUNT] = {Txt::TabStat, Txt::TabHealth, Txt::TabWeather,
-                                       Txt::TabAlerts, Txt::TabMap, Txt::TabRadio};
+                                       Txt::TabAlerts, Txt::TabMap, Txt::TabRadio, Txt::TabAi};
 
 struct Page {
     Txt name = Txt::Sys;

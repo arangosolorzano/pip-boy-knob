@@ -42,6 +42,28 @@ enum class Lang { En, Es, Count };
     /* RADIO */ \
     X(TapStation, "TAP = PLAY / STOP", "TOCA = OÍR / PARAR") X(Tuning, "TUNING", "SINTONIZANDO") \
     X(NoWifi, "NO WI-FI", "SIN WI-FI") \
+    /* AI by voice */ \
+    X(TabAi, "AI", "IA") X(Voice, "VOICE", "VOZ") X(TapTalk, "TAP TO TALK", "TOCA PARA HABLAR") \
+    X(AiListening, "LISTENING", "ESCUCHANDO") X(AiSpeaking, "SPEAKING", "HABLANDO") \
+    X(AiConnecting, "CONNECTING", "CONECTANDO") X(SetUp, "SET UP", "CONFIGURAR") \
+    X(AiNoKey, "Tap SET UP to choose your AI", "Toca CONFIGURAR para elegir tu IA") \
+    X(AiBadKey, "The AI rejected the key", "La IA rechazó la clave") \
+    X(AiQuota, "No free use left for now", "Sin uso disponible por ahora") \
+    X(AiLost, "The connection was lost", "Se perdió la conexión") \
+    X(AiNoSound, "The sound is in use", "El sonido está en uso") \
+    X(AiReady, "Ready: tap to talk", "Lista: toca para hablar") X(Code, "CODE", "CÓDIGO") \
+    X(AiOpenPage, "Same Wi-Fi: scan or open", "Mismo Wi-Fi: escanea o abre") \
+    /* AI setup page, in the browser */ \
+    X(WebIntro, "Paste the key of your AI. It goes from this page to the knob and is stored only there.", \
+      "Pega la clave de tu IA. Va de esta página al knob y solo se guarda ahí.") \
+    X(WebWhere, "Get a free Gemini key", "Consigue una clave gratis de Gemini") \
+    X(WebPrivacy, "With a free key, Google may use what you say to improve its products.", \
+      "Con una clave gratis, Google puede usar lo que digas para mejorar sus productos.") \
+    X(WebCode, "Code on the knob's screen", "Código de la pantalla del knob") X(WebKey, "Key", "Clave") \
+    X(WebSave, "Save", "Guardar") X(WebDone, "Saved. You can close this page.", "Guardada. Ya puedes cerrar esta página.") \
+    X(WebBadCode, "That is not the code on the knob's screen.", "Ese no es el código de la pantalla del knob.") \
+    X(WebBadKey, "That does not look like a key: copy it again.", "Eso no parece una clave: cópiala otra vez.") \
+    X(WebLocked, "Too many tries: open SET UP again on the knob.", "Demasiados intentos: abre otra vez CONFIGURAR en el knob.") \
     /* Quick panel */ \
     X(Settings, "SETTINGS", "AJUSTES") X(Brightness, "BRIGHTNESS", "BRILLO") X(Crt, "CRT", "CRT") \
     X(ThemeName, "THEME", "TEMA") X(Lights, "LIGHTS", "LUCES") X(Language, "LANGUAGE", "IDIOMA") \
@@ -49,8 +71,8 @@ enum class Lang { En, Es, Count };
     X(LightsOff, "OFF", "NO") X(LightsSolid, "SOLID", "FIJAS") X(LightsPulse, "PULSE", "PULSO") \
     X(LightsSweep, "SWEEP", "BARRIDO") X(HoldBack, "HOLD = BACK", "MANTÉN = VOLVER") \
     X(Reset, "RESET", "RESTABLECER") X(HoldReset, "HOLD TO ERASE", "MANTÉN = BORRAR") X(Cancel, "CANCEL", "CANCELAR") \
-    X(ResetBody, "Erases Wi-Fi, pairings and settings. The SD card and HEALTH stay.", \
-      "Borra Wi-Fi, emparejamientos y ajustes. La tarjeta SD y SALUD se quedan.") \
+    X(ResetBody, "Erases Wi-Fi, AI key, pairings and settings. The SD card and HEALTH stay.", \
+      "Borra Wi-Fi, clave de IA, emparejamientos y ajustes. La tarjeta SD y SALUD se quedan.") \
     /* Keyboard and Wi-Fi networks */ \
     X(Space, "SPACE", "ESPACIO") X(Back, "BACK", "VOLVER") X(Scanning, "Scanning...", "Buscando...") \
     X(ScanAgain, "SCAN AGAIN", "BUSCAR OTRA VEZ") X(TapNetwork, "Tap a network", "Toca una red") \

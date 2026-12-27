@@ -18,7 +18,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - SD card emptied of the manufacturer's files on 2026-12-25: about 499 MB free, only `/pipboy` and a Windows folder left. The PC keeps most of the originals in `JC3636K518CN_knob_EN/TF Card` (not in Git).
 - HEALTH counters and weekly chart; interface in English and Spanish.
 - STAT › SYSTEM › WI-FI: list of networks, [keyboard](firmware/lib/core/keyboard.h) (keys in three quarters of the screen, text in the top one, as the user asked; the knob moves the cursor), CONNECT and FORGET. A network is stored only once it has connected, and goes first. The keyboard is a separate piece, ready for messages. While a password is typed the log leaves out where the screen is touched, and screenshots show asterisks.
-- SETTINGS › RESET: holding the button erases Wi-Fi, pairings and settings and keeps the SD card and HEALTH. Tested on 2026-12-27 by reading the settings memory before and after: no password, network name or pairing was left. The PC keeps retrying with its old pairing until PIPBOY-KNOB is removed in Windows.
+- SETTINGS › RESET: holding the button erases Wi-Fi, the AI key, pairings and settings and keeps the SD card and HEALTH. Tested on 2026-12-27 by reading the settings memory before and after: no password, network name or pairing was left. The PC keeps retrying with its old pairing until PIPBOY-KNOB is removed in Windows.
 
 - PC mode over USB and over Bluetooth: volume, mute, media keys and EXIT. Over Bluetooth the phone and the PC stay connected together.
 
@@ -58,7 +58,7 @@ The user wants what we have polished to the maximum before the Android app is st
 
 1. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
 2. **Steps in HEALTH.** Samsung Health, Garmin Connect and Google Health all write to Health Connect on the phone, so one source covers them. [Life Dashboard](https://github.com/owen282000/life-dashboard-companion-app) reads it and posts JSON to any address (`daily_totals[].steps`); it is free from GitHub or F-Droid, and plain HTTP on the home network needs "Allow plain HTTP webhooks". The knob needs a small HTTP endpoint. Not tried yet.
-3. **AI by voice**, working without the PC; the PC or phone only to sign in, and the owner chooses the provider (user decisions of 2026-12-27). Encrypted connections from the knob are proven. Providers and terms in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
+3. **AI by voice: test a real conversation.** The AI tab, the setup page and the encrypted connection to Gemini Live are written. Checked on the board with a made-up key: Google rejects it in about a second and the screen says so. **Nobody has talked to it yet:** the microphone going up, the voice coming back, the volume, the echo and the internal memory during a conversation are untested, and so is `kMicGain` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp). Afterwards: ChatGPT and the rest, in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
 4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
 5. **Smaller:** phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
 6. **Later, by decision of the user:** our own Android app to replace Chronos.
@@ -82,6 +82,7 @@ In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
 
 - `backup\knob-pipboy-flash-2026-12-25.bin`: the knob's whole 16 MB flash. **It holds the Wi-Fi password: never publish it.**
 - `backup\nvs-before-reset-a.bin`: the settings memory before the RESET test, to write back at 0x9000. **It holds the Wi-Fi password too.**
+- `backup\nvs-before-ai-test.bin`: the same memory before the AI key test. **It holds the Wi-Fi password too.**
 - `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The radio test is in the second slot now.
 - `beats-radio\`: the radio test. `src/main.cpp` is the player; `main.cpp.connect-test` compares ways of connecting.
 - `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch` (up to date on 2026-12-26). The lines marked PIPBOY DEBUG are only for measuring.
@@ -101,6 +102,7 @@ The tests are built with `python -m platformio run` in their folder, with `PLATF
 - **A far radio server runs dry:** the prebuilt network stack keeps 5760 bytes in flight, so 265 ms away gives about 14 KB/s and 128 kbps needs 16. `underruns=` in the log goes up. Look for the same station on port 80.
 - The radio and the sound tests share the headphone output: the tests stop the radio.
 - **TLS needs its memory in PSRAM.** By default it asks for over 32 KB of internal memory, which is not there. `mbedtls_platform_set_calloc_free` moves it; the test is in `.pipboy-build\tls_spike.cpp`. The weather still uses plain HTTP with the location rounded to about 1 km.
+- **File names in `lib/core` can hide the framework's:** a `base64.h` there broke HTTPClient.
 - **The log's `fps` drops when nothing moves:** the bright line now rests 4 to 20 seconds between passes. Measure with `remote.py fps:16`.
 - **Screenshots do not show the scanlines or the noise:** both are added when sending to the panel. The CRT slider controls both; 0 turns them off.
 - **No port?** Try another data cable or USB port and check that the USB icon is not struck through. Flipping the connector changes nothing on this board. PC mode over USB also hides the port.

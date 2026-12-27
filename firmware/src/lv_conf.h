@@ -26,6 +26,7 @@
 #define LV_USE_THEME_SIMPLE 0
 #define LV_USE_THEME_MONO 0
 
+#define LV_USE_QRCODE 1  // address of the AI setup page
 #define LV_USE_SNAPSHOT 1  // screenshots over Serial (src/debug_remote.cpp)
 
 #define LV_USE_LOG 1

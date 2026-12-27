@@ -56,7 +56,7 @@ void test_pc_question_names_the_link() {
 // What is erased must be said before erasing it.
 void test_reset_says_what_it_erases_and_keeps() {
     const char* en = tr(Txt::ResetBody);
-    for (const char* word : {"Wi-Fi", "pairings", "settings", "SD", "HEALTH"}) TEST_ASSERT_NOT_NULL_MESSAGE(strstr(en, word), word);
+    for (const char* word : {"Wi-Fi", "AI key", "pairings", "settings", "SD", "HEALTH"}) TEST_ASSERT_NOT_NULL_MESSAGE(strstr(en, word), word);
     set_language(Lang::Es);
     const char* es = tr(Txt::ResetBody);
     for (const char* word : {"Wi-Fi", "emparejamientos", "ajustes", "SD", "SALUD"}) TEST_ASSERT_NOT_NULL_MESSAGE(strstr(es, word), word);

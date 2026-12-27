@@ -11,6 +11,7 @@
 #include "status_line.h"
 #include "theme.h"
 #include "usb_prompt.h"
+#include "ai_view.h"
 #include "wifi_view.h"
 
 namespace {
@@ -106,7 +107,7 @@ void on_timer(lv_timer_t*) {
     static UsbPrompt usb_prompt(usb_pc_just_exited());
     static UsbPrompt ble_prompt(false, 5000);  // time to find out whether it is the phone
     refresh();
-    if (usb_pc_active() || wifi_view_open()) return;  // typing a password is not interrupted: it asks afterwards
+    if (usb_pc_active() || wifi_view_open() || ai_view_setup_open()) return;  // a setup is not interrupted: it asks afterwards
     const bool usb = PIPBOY_PC_MODE && power_on_usb(), ble = ble_pc_connected();
     const bool ask_usb = usb_prompt.update(usb, millis()), ask_ble = ble_prompt.update(ble, millis());
     if ((ask_usb || ask_ble) && shell_modal() != g_page) ask(!ask_usb);

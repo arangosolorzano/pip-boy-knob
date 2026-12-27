@@ -7,7 +7,7 @@
 // Pip-Boy shell: arc tabs, subtabs, central list, status arc and quick panel.
 // All these functions touch LVGL: only from the UI task (or before display_start_ui_task()).
 
-enum ShellTab { TAB_STAT, TAB_HEALTH, TAB_WEATHER, TAB_ALERTS, TAB_MAP, TAB_RADIO, TAB_COUNT };
+enum ShellTab { TAB_STAT, TAB_HEALTH, TAB_WEATHER, TAB_ALERTS, TAB_MAP, TAB_RADIO, TAB_AI, TAB_COUNT };
 // STAT > SYSTEM rows, in display order.
 enum SysRow { SYS_DISPLAY, SYS_KNOB, SYS_HAPTICS, SYS_SD, SYS_WIFI, SYS_BLUETOOTH, SYS_MIC, SYS_AUDIO, SYS_LIGHTS, SYS_COMPUTER };
 

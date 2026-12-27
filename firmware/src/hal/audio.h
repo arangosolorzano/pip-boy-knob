@@ -10,7 +10,12 @@ void audio_test_beeps();  // two beeps
 void audio_test_mic();    // records 3 s and plays them back
 AudioState audio_state();
 
-// Sound output for the radio. Only one user at a time: opening waits up to 2 s for the other to finish.
+// Sound output for the radio and the AI. Only one user at a time: opening waits up to 2 s for the other to finish.
 bool audio_out_open(int rate_hz);
 void audio_out_write(const int16_t* stereo, int frames);  // blocks while the output buffer is full
 void audio_out_close();
+
+// The microphone as it comes: 16 kHz stereo with an offset (see MicTrack). Only one user at a time.
+bool mic_open();  // takes 1/3 s; false if somebody else is using it
+int mic_read(int16_t* stereo, int frames, int timeout_ms);  // frames read; fewer if the time runs out
+void mic_close();

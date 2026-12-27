@@ -1,0 +1,376 @@
+#include "ai_talk.h"
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include <esp_crt_bundle.h>
+#include <esp_heap_caps.h>
+#include <esp_transport.h>
+#include <esp_transport_ssl.h>
+#include <esp_transport_ws.h>
+#include <mbedtls/platform.h>
+
+#include <algorithm>
+#include <atomic>
+#include <mutex>
+
+#include "audio_dsp.h"
+#include "byte_ring.h"
+#include "hal/audio.h"
+#include "i18n.h"
+#include "mic_track.h"
+#include "phone_text.h"
+#include "radio_player.h"
+#include "stations.h"
+#include "wifi_manager.h"
+
+namespace {
+
+constexpr size_t kVoice = 1024 * 1024;   // 21 s of answer; the rest waits in the network
+constexpr size_t kMessage = 256 * 1024;  // longest message accepted
+constexpr size_t kRead = 8 * 1024;
+constexpr int kMicFrames = 640;          // 40 ms
+constexpr int kPlayFrames = 480;         // 20 ms
+constexpr int kMicGain = 4;
+constexpr size_t kStartBytes = kGeminiOutRate * 2 / 5;  // 200 ms before the voice starts
+constexpr uint32_t kReadyMs = 10000, kSilentMs = 25000, kStallMs = 15000, kKeepAliveMs = 30000;
+constexpr int kNetMs = 5000;
+constexpr size_t kMaxText = 4000;
+constexpr uint32_t kStack = 16 * 1024;
+
+TaskHandle_t g_task = nullptr;
+std::atomic<bool> g_wanted{false};
+std::atomic<AiState> g_state{AiState::Off};
+std::atomic<AiError> g_error{AiError::None};
+std::atomic<uint32_t> g_received{0}, g_played{0};  // bytes of the current answer
+std::mutex g_mutex;  // protects the three below
+std::string g_key, g_heard, g_said;
+
+struct Buffers {
+    uint8_t* voice;
+    char *message, *up;
+    int16_t *mic, *mono, *play;
+};
+
+// Encrypted connections do not fit in internal memory; in PSRAM they do.
+void* tls_calloc(size_t n, size_t size) { return heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
+void tls_free(void* p) { heap_caps_free(p); }
+
+std::string instructions() {
+    std::string s =
+        "You are the voice of a small round device styled after a Pip-Boy. Everything you say is spoken aloud: answer in "
+        "one to three short sentences unless asked for more, without lists or symbols. Answer in the language you are "
+        "spoken to.";
+    struct tm now;
+    char buf[64];
+    if (local_now(now) && strftime(buf, sizeof(buf), " It is %A, %d %B %Y, %H:%M.", &now)) s += buf;
+    return s;
+}
+
+class Conversation {
+public:
+    explicit Conversation(const Buffers& b) : b_(b), ring_(b.voice, kVoice) {}
+
+    AiError run() {
+        AiError e = open();
+        if (e == AiError::None && !audio_out_open(kGeminiOutRate)) e = AiError::Sound;
+        if (e == AiError::None) {
+            if (mic_open()) {
+                e = talk();
+                mic_close();
+            } else {
+                e = AiError::Sound;
+            }
+            audio_out_close();
+        }
+        close();
+        return e;
+    }
+
+private:
+    AiError open() {
+        std::string headers;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (g_key.empty()) return AiError::Key;
+            headers = std::string(kGeminiKeyHeader) + ": " + g_key + "\r\n";
+        }
+        const uint32_t t0 = millis();
+        ssl_ = esp_transport_ssl_init();
+        if (!ssl_) return AiError::Lost;
+        esp_transport_ssl_crt_bundle_attach(ssl_, esp_crt_bundle_attach);
+        ws_ = esp_transport_ws_init(ssl_);
+        if (!ws_) return AiError::Lost;
+        esp_transport_ws_config_t cfg = {};
+        cfg.ws_path = kGeminiPath;
+        cfg.user_agent = "PipBoyKnob";
+        cfg.headers = headers.c_str();
+        cfg.propagate_control_frames = true;  // the reason for a goodbye comes in one
+        if (esp_transport_ws_set_config(ws_, &cfg) != ESP_OK) return AiError::Lost;
+        if (esp_transport_connect(ws_, kGeminiHost, 443, 10000) < 0) {
+            const int status = esp_transport_ws_get_upgrade_request_status(ws_);
+            Serial.printf("[ai] connection FAILED http=%d\n", status);
+            return gemini_error(status, "");
+        }
+        connected_ = true;
+        if (!send(gemini_setup(instructions(), language() == Lang::Es ? "es" : "en-US"))) return AiError::Lost;
+        while (g_wanted && !ready_ && millis() - t0 < kReadyMs + 10000) {
+            if (!receive(100)) return error_;
+        }
+        Serial.printf("[ai] ready=%d in %u ms\n", ready_, (unsigned)(millis() - t0));
+        return ready_ || !g_wanted ? AiError::None : AiError::Lost;
+    }
+
+    void close() {
+        if (connected_) {
+            char bye[2] = {0x03, static_cast<char>(0xE8)};  // 1000: normal
+            esp_transport_ws_send_raw(ws_, frame(WS_TRANSPORT_OPCODES_CLOSE), bye, 2, 500);
+            esp_transport_close(ws_);
+        }
+        if (ws_) esp_transport_destroy(ws_);
+        if (ssl_) esp_transport_destroy(ssl_);
+    }
+
+    static ws_transport_opcodes_t frame(int opcode) {
+        return static_cast<ws_transport_opcodes_t>(opcode | WS_TRANSPORT_OPCODES_FIN);
+    }
+
+    // The text is masked in place while it is sent, so it must be in RAM.
+    bool send(char* text, size_t n) {
+        last_sent_ = millis();
+        if (esp_transport_ws_send_raw(ws_, frame(WS_TRANSPORT_OPCODES_TEXT), text, n, kNetMs) >= 0) return true;
+        Serial.println("[ai] sending FAILED");
+        return false;
+    }
+    bool send(std::string text) { return send(&text[0], text.size()); }
+
+    // Reads what has arrived, waiting for it at most wait_ms. False when the conversation is over; error_ says why.
+    bool receive(int wait_ms) {
+        for (int i = 0; i < 4 && ring_.space() >= kMessage; ++i) {
+            const int ready = esp_transport_poll_read(ws_, i ? 0 : wait_ms);
+            if (ready == 0) return true;
+            if (ready < 0) return lost("poll");
+            const int got = esp_transport_read(ws_, b_.message + size_, std::min(kRead, kMessage - size_), 1000);
+            const auto op = esp_transport_ws_get_read_opcode(ws_);
+            if (got < 0) return lost("read");
+            const int frame_len = esp_transport_ws_get_read_payload_len(ws_);
+            if (got == 0 && frame_len > 0) return true;  // it only had part of a record
+            if (op == WS_TRANSPORT_OPCODES_CLOSE) return goodbye(got);
+            if (op == WS_TRANSPORT_OPCODES_PING) {
+                esp_transport_ws_send_raw(ws_, frame(WS_TRANSPORT_OPCODES_PONG), b_.message + size_, got, kNetMs);
+                continue;
+            }
+            if (op == WS_TRANSPORT_OPCODES_PONG) continue;
+            size_ += got;
+            frame_got_ += got;
+            if (frame_got_ >= frame_len) {
+                frame_got_ = 0;
+                if (esp_transport_ws_get_fin_flag(ws_)) {
+                    handle();
+                    size_ = 0;
+                }
+            }
+            if (size_ >= kMessage) return lost("size");
+        }
+        return true;
+    }
+
+    bool lost(const char* where) {
+        Serial.printf("[ai] connection lost (%s)\n", where);
+        error_ = AiError::Lost;
+        return false;
+    }
+
+    bool goodbye(int n) {
+        const auto* p = reinterpret_cast<const uint8_t*>(b_.message + size_);
+        const std::string reason(n > 2 ? b_.message + size_ + 2 : "", n > 2 ? n - 2 : 0);
+        Serial.printf("[ai] closed by the service: %d %s\n", n >= 2 ? p[0] << 8 | p[1] : 0, reason.c_str());
+        error_ = gemini_error(0, reason);
+        return false;
+    }
+
+    void handle() {
+        AiMessage m;
+        const bool ok = gemini_parse(b_.message, size_, m, [this](const uint8_t* d, size_t n) {
+            new_exchange();
+            g_received += ring_.write(d, n);
+        });
+        if (!ok) Serial.printf("[ai] message not understood, %u bytes\n", (unsigned)size_);
+        ready_ |= m.ready;
+        closing_ |= m.closing;
+        turn_done_ |= m.turn_done || m.interrupted;
+        last_word_ = millis();  // anything the service says counts: it only talks when there is something going on
+        if (m.heard.empty() && m.said.empty()) return;
+        new_exchange();
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_heard.size() < kMaxText) g_heard += m.heard;
+        if (g_said.size() < kMaxText) g_said += m.said;
+    }
+
+    // The previous exchange stays on screen until the next one begins.
+    void new_exchange() {
+        if (!answered_) return;
+        answered_ = false;
+        g_received = g_played = 0;
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_heard.clear();
+        g_said.clear();
+    }
+
+    AiError talk() {
+        listen();
+        while (g_wanted) {
+            if (!wifi_connected()) return AiError::NoWifi;
+            if (!receive(0)) return error_;
+            const bool speaking = g_state == AiState::Speaking;
+            if (!speaking && ring_.size() > 0 && (ring_.size() >= kStartBytes || turn_done_)) {
+                if (!send(std::string(kGeminiAudioEnd))) return AiError::Lost;
+                g_state = AiState::Speaking;
+            } else if (speaking) {
+                if (!speak()) return AiError::Lost;
+            } else {
+                if (turn_done_) end_turn();  // an answer without a voice
+                if (closing_ || millis() - last_word_ > kSilentMs) return AiError::None;
+                if (!hear()) return AiError::Lost;
+            }
+        }
+        return AiError::None;
+    }
+
+    void end_turn() {
+        turn_done_ = false;
+        answered_ = true;
+    }
+
+    // What the microphone kept while the speaker was talking is thrown away.
+    void listen() {
+        while (mic_read(b_.mic, kMicFrames, 0) > 0) {}
+        last_word_ = millis();
+        g_state = AiState::Listening;
+    }
+
+    bool hear() {
+        const int n = mic_read(b_.mic, kMicFrames, 200);
+        if (n <= 0) return true;
+        mic_.process(b_.mic, n, b_.mono);
+        peak_ = std::max(peak_, mic_.peak());
+        if (++blocks_ % 125 == 0) {
+            Serial.printf("[ai] listening, mic peak=%d stack=%u\n", peak_, (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+            peak_ = 0;
+        }
+        return send(b_.up, gemini_audio(b_.mono, n, b_.up));
+    }
+
+    bool speak() {
+        size_t n = 0;
+        const uint8_t* in = ring_.front(n);
+        n = std::min<size_t>(n, kPlayFrames * 2) & ~1u;
+        if (n == 0) {
+            if (turn_done_ || millis() - last_word_ > kStallMs) {
+                delay(250);  // what is left in the output, and its echo
+                end_turn();
+                listen();
+            } else {
+                delay(10);
+            }
+            return true;
+        }
+        const int gain = radio_gain_q8(radio_volume());
+        const auto* pcm = reinterpret_cast<const int16_t*>(in);
+        for (size_t i = 0; i < n / 2; ++i) b_.play[i * 2] = b_.play[i * 2 + 1] = apply_gain(pcm[i], gain);
+        ring_.drop(n);
+        audio_out_write(b_.play, n / 2);
+        g_played += n;
+        if (millis() - last_sent_ < kKeepAliveMs) return true;
+        // Two minutes without a message end the conversation: a moment of silence keeps it open.
+        memset(b_.mono, 0, kMicFrames * 2);
+        return send(b_.up, gemini_audio(b_.mono, kMicFrames, b_.up));
+    }
+
+    const Buffers& b_;
+    ByteRing ring_;
+    MicTrack mic_{kMicGain};
+    esp_transport_handle_t ssl_ = nullptr, ws_ = nullptr;
+    bool connected_ = false, ready_ = false, closing_ = false, turn_done_ = false, answered_ = true;
+    size_t size_ = 0;
+    int frame_got_ = 0, peak_ = 0, blocks_ = 0;
+    uint32_t last_word_ = 0, last_sent_ = 0;
+    AiError error_ = AiError::Lost;
+};
+
+template <typename T>
+T* psram(size_t count) {
+    return static_cast<T*>(heap_caps_malloc(count * sizeof(T), MALLOC_CAP_SPIRAM));
+}
+
+void ai_task(void*) {
+    Buffers b = {};
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        if (!g_wanted) continue;
+        g_error = AiError::None;
+        g_state = AiState::Connecting;
+        if (!b.voice) {  // only whoever talks to the AI pays for its memory
+            mbedtls_platform_set_calloc_free(tls_calloc, tls_free);
+            b = {psram<uint8_t>(kVoice), psram<char>(kMessage), psram<char>(gemini_audio_size(kMicFrames)),
+                 psram<int16_t>(kMicFrames * 2), psram<int16_t>(kMicFrames), psram<int16_t>(kPlayFrames * 2)};
+            if (!b.voice || !b.message || !b.up || !b.mic || !b.mono || !b.play) {
+                Serial.println("[ai] memory FAILED");
+                vTaskDeleteWithCaps(nullptr);
+            }
+        }
+        radio_stop();
+        g_error = wifi_connected() ? Conversation(b).run() : AiError::NoWifi;
+        Serial.printf("[ai] end, error=%d\n", static_cast<int>(g_error.load()));
+        g_wanted = false;
+        g_state = AiState::Off;
+    }
+}
+
+}  // namespace
+
+void ai_talk_begin() {
+    Preferences p;
+    if (p.begin("ai", true)) {
+        g_key = p.getString("gemini", "").c_str();
+        p.end();
+    }
+    // Its stack goes to PSRAM, like the radio's: this task never writes to flash.
+    if (xTaskCreatePinnedToCoreWithCaps(ai_task, "ai", kStack, nullptr, 3, &g_task, 0, MALLOC_CAP_SPIRAM) != pdPASS) {
+        Serial.println("[ai] task FAILED");
+        g_task = nullptr;
+    }
+}
+
+void ai_talk_start() {
+    if (!g_task || g_state != AiState::Off) return;
+    g_wanted = true;
+    xTaskNotifyGive(g_task);
+}
+void ai_talk_stop() { g_wanted = false; }
+AiState ai_talk_state() { return g_state; }
+AiError ai_talk_error() { return g_error; }
+
+void ai_talk_text(std::string& heard, std::string& said) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    heard = clean_text(g_heard, 300);
+    said = clean_text(g_said, 2000);
+}
+int ai_talk_progress() {
+    const uint32_t all = g_received;
+    return all ? static_cast<uint64_t>(g_played) * 100 / all : 0;
+}
+
+bool ai_talk_set_key(const std::string& key) {
+    Preferences p;
+    if (!p.begin("ai", false)) return false;
+    const bool ok = p.putString("gemini", key.c_str()) == key.size();
+    p.end();
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_key = key;
+    g_error = AiError::None;
+    return ok;
+}
+bool ai_talk_has_key() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return !g_key.empty();
+}
