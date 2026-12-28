@@ -50,6 +50,25 @@ class GoogleSteps(unittest.TestCase):
     def test_account_for_the_knob(self):
         self.assertEqual(g.account_text("id", "s", "1//0g"), "CLIENT_ID=id\nCLIENT_SECRET=s\nREFRESH_TOKEN=1//0g\n")
 
+    def test_long_text_goes_to_the_knob_in_parts(self):
+        class Port:
+            def __init__(self):
+                self.sent = []
+
+            def reset_input_buffer(self):
+                pass
+
+            def write(self, data):
+                self.sent.append(data)
+
+            def readline(self):
+                return b"[remote] config OK\r\n"
+
+        port, text = Port(), "x" * 700
+        self.assertTrue(g.knob_tools()[1](port, "steps", text))
+        self.assertEqual(b"".join(port.sent), b"Wsteps 700\n" + text.encode())
+        self.assertLessEqual(max(map(len, port.sent)), 128)  # the knob holds 256 bytes at a time
+
     def test_waits_for_the_steps_of_the_knob(self):
         class Port:
             def __init__(self, *lines):

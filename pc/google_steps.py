@@ -129,13 +129,18 @@ def knob_got_steps(port, seconds):
     return None
 
 
-def send_to_knob(text):
+def knob_tools():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware", "tools"))
     try:
         from remote import open_port
         from setup_knob import send
     except ImportError:
         sys.exit("To talk to the knob, run this first: python -m pip install pyserial")
+    return open_port, send
+
+
+def send_to_knob(text):
+    open_port, send = knob_tools()
     print("Sending the permission to the knob over USB...")
     port = open_port()
     if not send(port, "steps", text):
