@@ -62,6 +62,7 @@ void update_status(lv_timer_t*) {
     shell_set_sys(SYS_SD, storage_ok() ? "OK" : "NO");
     shell_set_sys(SYS_WIFI, wifi_connected() ? "OK" : "NO");
     shell_set_sys(SYS_BLUETOOTH, bluetooth_summary(phone, pc).c_str());
+    shell_set_sys(SYS_AI, ai_talk_has_key() ? "OK" : "NO");
 }
 
 void on_sys_tap(SysRow row) {
@@ -70,6 +71,7 @@ void on_sys_tap(SysRow row) {
     if (row == SYS_MIC) audio_test_mic();
     if (row == SYS_BLUETOOTH) pc_view_ask();
     if (row == SYS_WIFI) wifi_view_show();
+    if (row == SYS_AI) ai_view_setup_show();
 }
 
 // Shows each step of the sound tests on screen.

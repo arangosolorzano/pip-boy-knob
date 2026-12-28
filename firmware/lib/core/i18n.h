@@ -47,7 +47,7 @@ enum class Lang { En, Es, Count };
     X(AiListening, "LISTENING", "ESCUCHANDO") X(AiSpeaking, "SPEAKING", "HABLANDO") \
     X(AiConnecting, "CONNECTING", "CONECTANDO") X(SetUp, "SET UP", "CONFIGURAR") \
     X(AiNoKey, "Tap SET UP to choose your AI", "Toca CONFIGURAR para elegir tu IA") \
-    X(AiBadKey, "The AI rejected the key", "La IA rechazó la clave") \
+    X(AiBadKey, "Key rejected. Change it in STAT > SYSTEM", "Clave rechazada. Cámbiala en ESTADO > SISTEMA") \
     X(AiQuota, "No free use left for now", "Sin uso disponible por ahora") \
     X(AiLost, "The connection was lost", "Se perdió la conexión") \
     X(AiNoSound, "The sound did not start", "El sonido no arrancó") \

@@ -52,7 +52,7 @@ Gemini is written, with its first real conversation still to be tested; the othe
 - **Encrypted connections work** with the mbedTLS memory moved to PSRAM (`mbedtls_platform_set_calloc_free`). Measured on 2026-12-27 against Google, OpenAI, OpenRouter and Anthropic: 1.4 to 2 s to connect, 0.2 s for the next request on the same connection (Google), and 2.5 KB of internal memory while it is open. Not measured yet with the radio playing or while sending audio.
 - **Away from home** the phone's hotspot is one more saved Wi-Fi network.
 - **A conversation** is one WebSocket to [Gemini Live](https://ai.google.dev/gemini-api/docs/live-api) (`gemini-live-1`): 16 kHz audio goes up, the service decides when the user has finished, and a 24 kHz voice comes back with the text of both sides. The microphone is off while the answer plays, so the knob does not hear itself. It ends with a tap, on leaving the tab or after 25 s without a word.
-- **Setup:** AI › SET UP shows a QR, an address and a six-digit code. The knob serves a small page only while that screen is open, and five wrong codes close it. The page is plain HTTP, so the key relies on the Wi-Fi's own encryption: use a network you trust. Keys are kept in the knob unencrypted, never in Git or the log, and RESET erases them.
+- **Setup:** SET UP in the AI tab, or STAT › SYSTEM › AI once there is a key, shows a QR, an address and a six-digit code. The knob serves a small page only while that screen is open, and five wrong codes close it. The page is plain HTTP, so the key relies on the Wi-Fi's own encryption: use a network you trust. Keys are kept in the knob unencrypted, never in Git or the log, and RESET erases them.
 - Each owner chooses a provider:
 
 | Provider | How it connects | Cost | Notes |

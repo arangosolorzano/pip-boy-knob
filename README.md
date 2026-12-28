@@ -97,7 +97,7 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
 
-**6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. The key is stored in the knob without encryption, and with a free key Google may use what you say to improve its products.
+**6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. The key is stored in the knob without encryption, and with a free key Google may use what you say to improve its products.
 
 ### Tests
 

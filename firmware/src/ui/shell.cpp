@@ -331,8 +331,8 @@ void build_example_pages() {
     g_sys_subtab = g_nav.subtab_count(TAB_STAT);
     add_list(TAB_STAT, Txt::Sys,
              {{Txt::SysDisplay, "OK"}, {Txt::SysKnob, "OK"}, {Txt::SysHaptics, "OK"}, {Txt::SysSd, "-"},
-              {Txt::SysWifi, "-"}, {Txt::SysBluetooth, "-"}, {Txt::SysMic, "OK"}, {Txt::SysAudio, "OK"},
-              {Txt::SysLights, "-"}, {Txt::Computer, "NO"}});
+              {Txt::SysWifi, "-"}, {Txt::SysBluetooth, "-"}, {Txt::TabAi, "-"}, {Txt::SysMic, "OK"},
+              {Txt::SysAudio, "OK"}, {Txt::SysLights, "-"}, {Txt::Computer, "NO"}});
 }
 
 void apply_event(NavEvent ev) {

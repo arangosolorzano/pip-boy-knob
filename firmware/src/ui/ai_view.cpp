@@ -87,6 +87,7 @@ void poll_setup() {
         std::fill(key.begin(), key.end(), '\0');
         delay(300);  // the browser gets its answer before the page goes away
         close_setup();
+        if (ok) shell_go_to(TAB_AI);
         haptics_alert();
         shell_toast(tr(Txt::TabAi), tr(ok ? Txt::AiReady : Txt::Failure), 3000);
     } else if (ai_setup_page_locked() || !wifi_connected()) {
@@ -115,7 +116,7 @@ void refresh() {
     snprintf(volume, sizeof(volume), "VOL %d", radio_volume());
     set_text(g_hint, volume);
     set_text(lv_obj_get_child(g_setup_key, 0), tr(Txt::SetUp));
-    lv_obj_set_hidden(g_setup_key, !off);
+    lv_obj_set_hidden(g_setup_key, !off || has_key);
     lv_obj_set_hidden(g_hint, off);
     if (state == AiState::Speaking) {  // the text follows the voice
         const int extra = lv_obj_get_height(g_said) - kBoxH;
@@ -153,6 +154,7 @@ void on_timer(lv_timer_t*) {
 
 }  // namespace
 
+void ai_view_setup_show() { open_setup(); }
 bool ai_view_setup_open() { return shell_modal() && shell_modal() == g_setup; }
 
 void ai_view_begin() {
