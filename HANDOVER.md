@@ -14,7 +14,7 @@ The knob boots into the shell and works with the phone. Confirmed by hand on the
 - Phone notifications, Google Maps directions, music title and controls, volume with the knob.
 - Weather over Wi-Fi from Open-Meteo, with the place name from `settings.txt` and CLEAR instead of SUNNY at night. It wins over the forecast from the phone.
 - Internet radio in RADIO › STATIONS: [three stations](firmware/lib/core/stations.h), song title and volume with the knob. The user listened to all three: clear. Megaton went silent for a second every 11; its port 80 address fixed it (100 s measured with a full buffer), still to be confirmed by ear.
-- STAT › COMPUTER: figures sent once per second by [pipboy_pc.py](pc/pipboy_pc.py) over UDP. It broadcasts until the knob answers, then talks only to it. The format is in [pc_stats.h](firmware/lib/core/pc_stats.h).
+- STAT › COMPUTER: figures sent once per second by [pipboy_pc.py](pc/pipboy_pc.py) over UDP. It broadcasts until the knob answers, then talks only to it. The format is in [pc_stats.h](firmware/lib/core/pc_stats.h). `Start with Windows.bat` adds it to the user's startup (registry `Run`), hidden and one copy at a time; the hidden copy was checked on the board on 2026-12-28.
 - SD card emptied of the manufacturer's files on 2026-12-25: about 499 MB free, only `/pipboy` and a Windows folder left. The PC keeps most of the originals in `JC3636K518CN_knob_EN/TF Card` (not in Git).
 - HEALTH counters and weekly chart; interface in English and Spanish.
 - Steps from the Google Health API ([steps_client.cpp](firmware/src/net/steps_client.cpp)): the last 14 days, every 15 minutes or on tapping STEPS, never during an AI conversation. [google_steps.py](pc/google_steps.py) signs in on the PC and sends the permission over USB. Working with the user's real account since 2026-12-28: two days compared with Samsung Health were equal, and it asks again after a restart. The guide is [steps.md](docs/steps.md).
@@ -66,7 +66,7 @@ The user wants what we have polished to the maximum before the Android app is st
 3. **Easier steps for other people.** The user finds the Google Cloud setup too complicated for an end user, and wants it to work without Google or with an iPhone. Ideas, not decided: our own Android app reading Health Connect, and a local address on the knob that an iPhone Shortcut can post to. The local branch `steps-life-dashboard` has a signed receiver to start from. The user rejected Life Dashboard because it is one more app.
 4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
 5. **Smaller:** one battery reading failed on 2026-12-27 (16 `adc oneshot read fail` lines in 0.2 s, then normal; cause unknown), phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
-6. **Later, by decision of the user:** our own Android app to replace Chronos.
+6. **Next, by decision of the user on 2026-12-28:** our own Android app. It must cover what we use of Chronos, the AI and Google Health settings, the weather, steps and other health figures, and notifications. Design still to be agreed; there is no Java or Android SDK on the PC yet.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
 

@@ -111,7 +111,7 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **4. Connect the phone.** Install the [Chronos](https://chronos.ke/) app on Android, look for `PIPBOY-KNOB` and type the code shown on the knob.
 
-**5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
+**5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. To have it always, without a window, open `pc/Start with Windows.bat` once; `Do not start with Windows.bat` undoes it. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
 
 **6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. See [Privacy](#privacy) for what happens with the key and with what you say.
 

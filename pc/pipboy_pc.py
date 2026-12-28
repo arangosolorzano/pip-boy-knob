@@ -1,21 +1,28 @@
 """Sends this computer's load, memory and network figures to the Pip-Boy knob once per second.
 
-Usage: python pipboy_pc.py        (Ctrl+C or closing the window stops it)
+Usage: python pipboy_pc.py             (Ctrl+C or closing the window stops it)
+       python pipboy_pc.py --install   (starts it with Windows, without a window, and now)
+       python pipboy_pc.py --remove    (no longer starts it with Windows)
 
 Windows only, Python 3.8 or later, nothing to install. The knob is found by itself on the local network and
 answers every message. Nothing leaves that network. GPU figures need an NVIDIA card.
 """
 import ctypes
+import os
 import select
 import socket
+import subprocess
 import sys
 import time
+import winreg
 from ctypes import wintypes
 
 PORT = 45818
 KEYS = ("cpu", "cput", "ram", "ramt", "gpu", "gput", "vram", "vramt", "down", "up")
 LOST_S = 5.0  # without answers for this long, search again
 ANSWER = b"PIPKNOB1"
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"  # of this user; Task Manager lists it
+RUN_NAME = "PipBoyKnob"
 
 
 def build_message(values):
@@ -189,11 +196,46 @@ class KnobLink:
             s.close()
 
 
+def startup_command(python, script):
+    return '"%s" "%s"' % (os.path.join(os.path.dirname(python), "pythonw.exe"), script)
+
+
+def only_one(name=RUN_NAME):
+    """Keep what it returns while running; None if another copy already is."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.restype = wintypes.HANDLE
+    handle = kernel.CreateMutexW(None, False, "Local\\" + name)
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        kernel.CloseHandle(wintypes.HANDLE(handle))
+        return None
+    return handle
+
+
+def install():
+    command = startup_command(sys.executable, os.path.abspath(__file__))
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, command)
+    subprocess.Popen(command, close_fds=True)
+    print("Done: it is running, and will start with Windows. Look at STAT > COMPUTER on the knob.")
+
+
+def remove():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, RUN_NAME)
+    except FileNotFoundError:
+        pass
+    print("Done: it will not start with Windows. The copy running now stops when you sign out.")
+
+
 def show(line):
     print("\r" + line.ljust(78)[:78], end="", flush=True)
 
 
 def main():
+    running = only_one()
+    if not running:
+        sys.exit("It is already running.")
     readings = Readings()
     addresses = local_addresses()
     link = KnobLink(addresses)
@@ -223,4 +265,9 @@ def main():
 if __name__ == "__main__":
     if sys.platform != "win32":
         sys.exit("This program only works on Windows.")
-    main()
+    if "--install" in sys.argv:
+        install()
+    elif "--remove" in sys.argv:
+        remove()
+    else:
+        main()

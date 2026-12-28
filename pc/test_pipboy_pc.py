@@ -78,5 +78,17 @@ class RealReadings(unittest.TestCase):
         self.assertGreaterEqual(v["down"], 0)
 
 
+
+class Startup(unittest.TestCase):
+    def test_command_has_no_window_and_quotes_its_paths(self):
+        self.assertEqual(app.startup_command(r"C:\My Python\python.exe", r"C:\Pip-Boy Knob\pc\pipboy_pc.py"),
+                         r'"C:\My Python\pythonw.exe" "C:\Pip-Boy Knob\pc\pipboy_pc.py"')
+
+    def test_only_one_at_a_time(self):
+        first = app.only_one("PipBoyKnobTest")
+        self.assertTrue(first)
+        self.assertIsNone(app.only_one("PipBoyKnobTest"))
+
+
 if __name__ == "__main__":
     unittest.main()
