@@ -7,6 +7,7 @@
 
 #include "ai_panes.h"
 #include "ai_setup.h"
+#include "ai_turn.h"
 #include "base64_text.h"
 #include "gemini_live.h"
 #include "json_text.h"
@@ -196,29 +197,37 @@ void test_setup_code_has_six_digits_and_few_tries() {
 }
 
 void test_panes_give_the_answer_all_the_free_space() {
-    AiPanes p = ai_panes(188, 20, 0, false);  // nothing asked yet
+    AiPanes p = ai_panes(196, 22, 6, 0, false);  // nothing asked yet
     TEST_ASSERT_EQUAL_INT(0, p.question);
     TEST_ASSERT_EQUAL_INT(0, p.answer_y);
-    TEST_ASSERT_EQUAL_INT(188, p.answer);
-    p = ai_panes(188, 20, 20, false);  // one line
-    TEST_ASSERT_EQUAL_INT(20, p.question);
-    TEST_ASSERT_EQUAL_INT(188, p.answer_y + p.answer);
+    TEST_ASSERT_EQUAL_INT(196, p.answer);
+    p = ai_panes(196, 22, 6, 22, false);  // one line and its frame
+    TEST_ASSERT_EQUAL_INT(28, p.question);
+    TEST_ASSERT_EQUAL_INT(196, p.answer_y + p.answer);
     TEST_ASSERT_GREATER_THAN_INT(p.question, p.answer_y);
 }
 void test_panes_open_a_long_question_only_while_reading_it() {
-    TEST_ASSERT_EQUAL_INT(40, ai_panes(188, 20, 240, false).question);
-    TEST_ASSERT_EQUAL_INT(100, ai_panes(188, 20, 240, true).question);
-    TEST_ASSERT_EQUAL_INT(60, ai_panes(188, 20, 60, true).question);
+    TEST_ASSERT_EQUAL_INT(50, ai_panes(196, 22, 6, 264, false).question);
+    TEST_ASSERT_EQUAL_INT(116, ai_panes(196, 22, 6, 264, true).question);
+    TEST_ASSERT_EQUAL_INT(72, ai_panes(196, 22, 6, 66, true).question);
 }
 void test_tap_takes_the_knob_and_gives_it_back() {
-    TEST_ASSERT_TRUE(ai_tap(AiPart::None, AiPart::Answer, false) == AiPart::Answer);
-    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Question, false) == AiPart::Question);
-    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Answer, false) == AiPart::None);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::None, AiPart::Answer) == AiPart::Answer);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Question) == AiPart::Question);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Answer) == AiPart::Volume);
 }
-void test_tap_on_a_text_that_fits_leaves_the_knob_alone() {
-    TEST_ASSERT_TRUE(ai_tap(AiPart::None, AiPart::Answer, true) == AiPart::None);
-    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Question, true) == AiPart::Answer);
-    TEST_ASSERT_TRUE(ai_tap(AiPart::Question, AiPart::Question, true) == AiPart::None);  // it opened and now fits
+void test_tap_on_the_sides_always_means_volume() {
+    TEST_ASSERT_TRUE(ai_tap(AiPart::None, AiPart::Volume) == AiPart::Volume);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Volume) == AiPart::Volume);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Volume, AiPart::Volume) == AiPart::Volume);
+}
+void test_knob_obeys_the_tap_and_otherwise_does_the_useful_thing() {
+    TEST_ASSERT_TRUE(ai_knob(AiPart::Volume, true, false, false) == AiPart::Volume);
+    TEST_ASSERT_TRUE(ai_knob(AiPart::Question, false, true, true) == AiPart::Question);
+    TEST_ASSERT_TRUE(ai_knob(AiPart::None, false, false, false) == AiPart::Volume);  // it is speaking
+    TEST_ASSERT_TRUE(ai_knob(AiPart::None, true, false, false) == AiPart::Answer);
+    TEST_ASSERT_TRUE(ai_knob(AiPart::None, true, false, true) == AiPart::Question);
+    TEST_ASSERT_TRUE(ai_knob(AiPart::None, true, true, true) == AiPart::Volume);
 }
 void test_scroll_stays_inside_the_text() {
     TEST_ASSERT_EQUAL_INT(40, ai_scroll(0, 2, 20, 300, 100));
@@ -231,6 +240,48 @@ void test_follow_ends_at_the_last_line() {
     TEST_ASSERT_EQUAL_INT(100, ai_follow(50, 300, 100));
     TEST_ASSERT_EQUAL_INT(200, ai_follow(100, 300, 100));
     TEST_ASSERT_EQUAL_INT(0, ai_follow(100, 80, 100));
+}
+
+void test_turn_plays_the_answer_and_says_when_it_ends() {
+    AiTurn t;
+    t.ask();
+    TEST_ASSERT_TRUE(t.voice() && t.text() && t.question());
+    TEST_ASSERT_FALSE(t.message(true, false));
+    TEST_ASSERT_TRUE(t.message(false, true));
+}
+void test_turn_ignores_noise_between_questions() {
+    AiTurn t;
+    t.ask();
+    t.message(true, true);
+    t.rest();
+    for (int i = 0; i < 2; ++i) {
+        TEST_ASSERT_FALSE(t.voice() || t.text() || t.question());
+        TEST_ASSERT_FALSE(t.message(true, false));
+    }
+}
+void test_turn_keeps_the_text_of_a_stopped_answer_but_not_its_voice() {
+    AiTurn t;
+    t.ask();
+    t.message(true, false);
+    t.rest();
+    TEST_ASSERT_FALSE(t.voice());
+    TEST_ASSERT_TRUE(t.text());
+    t.message(true, true);
+    TEST_ASSERT_FALSE(t.text());
+}
+void test_turn_does_not_mix_a_stopped_answer_with_the_next() {
+    AiTurn t;
+    t.ask();
+    t.message(true, false);
+    t.rest();
+    t.ask();
+    TEST_ASSERT_TRUE(t.question());
+    TEST_ASSERT_FALSE(t.voice() || t.text());
+    TEST_ASSERT_FALSE(t.message(true, true));  // the old one ends
+    TEST_ASSERT_TRUE(t.voice() && t.text());
+    TEST_ASSERT_FALSE(t.message(false, true));  // an end without an answer is not ours either
+    TEST_ASSERT_FALSE(t.message(true, false));
+    TEST_ASSERT_TRUE(t.message(false, true));
 }
 
 int main() {
@@ -257,8 +308,13 @@ int main() {
     RUN_TEST(test_panes_give_the_answer_all_the_free_space);
     RUN_TEST(test_panes_open_a_long_question_only_while_reading_it);
     RUN_TEST(test_tap_takes_the_knob_and_gives_it_back);
-    RUN_TEST(test_tap_on_a_text_that_fits_leaves_the_knob_alone);
+    RUN_TEST(test_tap_on_the_sides_always_means_volume);
+    RUN_TEST(test_knob_obeys_the_tap_and_otherwise_does_the_useful_thing);
     RUN_TEST(test_scroll_stays_inside_the_text);
     RUN_TEST(test_follow_ends_at_the_last_line);
+    RUN_TEST(test_turn_plays_the_answer_and_says_when_it_ends);
+    RUN_TEST(test_turn_ignores_noise_between_questions);
+    RUN_TEST(test_turn_keeps_the_text_of_a_stopped_answer_but_not_its_voice);
+    RUN_TEST(test_turn_does_not_mix_a_stopped_answer_with_the_next);
     return UNITY_END();
 }

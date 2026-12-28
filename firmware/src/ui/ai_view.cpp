@@ -14,7 +14,8 @@
 
 namespace {
 
-constexpr int kWidth = 246, kHeight = 188;  // of a free page
+constexpr int kWidth = 254, kHeight = 196;  // the whole page: its lines give way to the boxes
+constexpr int kBorder = 2, kPadX = 5, kPadY = 1;
 constexpr uint32_t kVolumeMs = 1500;
 
 struct Pane {
@@ -22,7 +23,9 @@ struct Pane {
 };
 lv_obj_t* g_page;
 Pane g_question, g_answer;
-AiPart g_reading = AiPart::None;  // the text the knob scrolls
+lv_obj_t* g_sides[2];  // arcs beside the page: a tap there takes the knob to the volume
+AiPart g_chosen = AiPart::None;   // with a tap
+AiPart g_reading = AiPart::None;  // what the knob moves now
 constexpr int kSubtab = 0;
 lv_obj_t *g_setup, *g_setup_title, *g_setup_hint, *g_qr, *g_url, *g_code, *g_back;
 uint32_t g_volume_ms = 0;  // until when the title shows the volume
@@ -107,7 +110,10 @@ void poll_setup() {
 // --- Tab ---
 
 int line_height() { return lv_font_get_line_height(&font_mono_16); }
-bool fits(const Pane& p) { return lv_obj_get_height(p.text) <= lv_obj_get_height(p.box); }
+bool resting() { return ai_talk_state() == AiState::Off || ai_talk_state() == AiState::Waiting; }
+bool fits(const Pane& p) {
+    return !lv_label_get_text(p.text)[0] || lv_obj_get_height(p.text) <= lv_obj_get_content_height(p.box);
+}
 
 void scroll(const Pane& p, int y) {
     if (y != lv_obj_get_scroll_y(p.box)) lv_obj_scroll_to_y(p.box, y, LV_ANIM_OFF);
@@ -135,7 +141,7 @@ void refresh() {
     static uint32_t exchange = 0;
     if (exchange != ai_talk_exchange()) {
         exchange = ai_talk_exchange();
-        g_reading = AiPart::None;
+        g_chosen = AiPart::None;
         scroll(g_question, 0);
         scroll(g_answer, 0);
     }
@@ -146,17 +152,19 @@ void refresh() {
     set_text(g_answer.text, said);
     lv_obj_update_layout(g_page);
 
+    g_reading = ai_knob(g_chosen, resting(), fits(g_question), fits(g_answer));
     const int question = lv_label_get_text(g_question.text)[0] ? lv_obj_get_height(g_question.text) : 0;
-    const AiPanes panes = ai_panes(kHeight, line_height(), question, g_reading == AiPart::Question);
+    const AiPanes panes = ai_panes(kHeight, line_height(), 2 * (kBorder + kPadY), question, g_reading == AiPart::Question);
     lv_obj_set_hidden(g_question.box, question == 0);
-    lv_obj_set_hidden(g_answer.box, said.empty());
     lv_obj_set_height(g_question.box, panes.question);
     lv_obj_set_height(g_answer.box, panes.answer);
     lv_obj_set_y(g_answer.box, panes.answer_y);
+    for (lv_obj_t* side : g_sides) lv_obj_set_state(side, LV_STATE_CHECKED, g_reading == AiPart::Volume);
     lv_obj_set_state(g_question.box, LV_STATE_CHECKED, g_reading == AiPart::Question);
     lv_obj_set_state(g_answer.box, LV_STATE_CHECKED, g_reading == AiPart::Answer);
     if (state == AiState::Speaking && g_reading != AiPart::Answer) {  // the text follows the voice
-        scroll(g_answer, ai_follow(ai_talk_progress(), lv_obj_get_height(g_answer.text), panes.answer));
+        scroll(g_answer, ai_follow(ai_talk_progress(), lv_obj_get_height(g_answer.text),
+                                     lv_obj_get_content_height(g_answer.box)));
     }
 }
 
@@ -164,39 +172,51 @@ void on_title_tap() {
     haptics_tick();
     if (!ai_talk_has_key()) {
         open_setup();
-    } else if (ai_talk_state() == AiState::Off) {
-        g_reading = AiPart::None;
-        ai_talk_start();
     } else {
-        ai_talk_stop();
+        if (resting()) g_chosen = AiPart::None;
+        ai_talk_tap();
     }
 }
 
 void on_tap(lv_obj_t* obj) {
-    const AiPart part = obj == g_question.box ? AiPart::Question : obj == g_answer.box ? AiPart::Answer : AiPart::None;
+    lv_area_t page;
+    lv_obj_get_coords(g_page, &page);
+    const int x = shell_touch_point().x;
+    const AiPart part = x < page.x1 || x > page.x2 ? AiPart::Volume
+                        : obj == g_question.box    ? AiPart::Question
+                        : obj == g_answer.box      ? AiPart::Answer
+                                                   : AiPart::None;
     if (part == AiPart::None) return;
-    const AiPart next = ai_tap(g_reading, part, fits(part == AiPart::Question ? g_question : g_answer));
-    if (next == g_reading) return;
     haptics_tick();
-    g_reading = next;
-    if (next != AiPart::Question) scroll(g_question, 0);  // closed, it shows its first lines
+    g_chosen = ai_tap(g_chosen, part);
+    if (g_chosen == AiPart::Volume) g_volume_ms = millis() + kVolumeMs;
+    if (g_chosen != AiPart::Question) scroll(g_question, 0);  // closed, it shows its first lines
     refresh();
 }
 
-// The knob scrolls the chosen text. With none chosen it is the volume, or the answer once the conversation is over.
 void on_knob(int steps) {
-    if (g_reading == AiPart::None && ai_talk_state() == AiState::Off) {
-        g_reading = ai_tap(g_reading, AiPart::Answer, fits(g_answer));
-    }
-    if (g_reading == AiPart::None) {
-        radio_set_volume(radio_volume() + steps);
-        g_volume_ms = millis() + kVolumeMs;
-    } else {
+    if (g_reading == AiPart::Question || g_reading == AiPart::Answer) {
         const Pane& p = g_reading == AiPart::Question ? g_question : g_answer;
         scroll(p, ai_scroll(lv_obj_get_scroll_y(p.box), steps, line_height(), lv_obj_get_height(p.text),
-                            lv_obj_get_height(p.box)));
+                            lv_obj_get_content_height(p.box)));
+    } else {
+        radio_set_volume(radio_volume() + steps);
+        g_volume_ms = millis() + kVolumeMs;
     }
     refresh();
+}
+
+lv_obj_t* make_side(int from, int to) {
+    lv_obj_t* arc = lv_arc_create(lv_obj_get_parent(g_page));
+    lv_obj_set_size(arc, 356, 356);  // same circle as the top arc
+    lv_obj_center(arc);
+    lv_obj_set_clickable(arc, false);
+    lv_arc_set_bg_angles(arc, from, to);
+    lv_obj_add_style(arc, &theme_styles().arc, LV_PART_MAIN);
+    lv_obj_add_style(arc, &theme_styles().arc_active, LV_PART_MAIN | LV_STATE_CHECKED);
+    lv_obj_set_style_arc_width(arc, 0, LV_PART_INDICATOR);
+    lv_obj_move_to_index(arc, lv_obj_get_index(g_page));  // below the panel and the full screens
+    return arc;
 }
 
 Pane make_pane(bool dim) {
@@ -208,13 +228,16 @@ Pane make_pane(bool dim) {
     lv_obj_set_scroll_dir(p.box, LV_DIR_VER);
     lv_obj_add_style(p.box, &theme_styles().frame, 0);
     lv_obj_add_style(p.box, &theme_styles().reading, LV_STATE_CHECKED);
-    lv_obj_set_style_border_side(p.box, LV_BORDER_SIDE_LEFT, 0);
-    lv_obj_set_style_pad_left(p.box, 6, 0);
+    lv_obj_set_style_border_side(p.box, LV_BORDER_SIDE_FULL, 0);
+    lv_obj_set_style_pad_hor(p.box, kPadX, 0);
+    lv_obj_set_style_pad_ver(p.box, kPadY, 0);
     lv_obj_add_style(p.box, &theme_styles().scrollbar, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_right(p.box, kBorder, LV_PART_SCROLLBAR);  // inside the box, not over its line
+    lv_obj_set_style_pad_ver(p.box, kBorder, LV_PART_SCROLLBAR);
     p.text = lv_label_create(p.box);
     lv_obj_set_style_text_font(p.text, &font_mono_16, 0);
     if (dim) lv_obj_add_style(p.text, &theme_styles().dim, 0);
-    lv_obj_set_width(p.text, kWidth - 14);  // border, margin and scroll bar
+    lv_obj_set_width(p.text, kWidth - 2 * (kBorder + kPadX));
     lv_label_set_text(p.text, "");
     return p;
 }
@@ -223,6 +246,7 @@ void on_timer(lv_timer_t*) {
     if (ai_view_setup_open()) poll_setup();
     const bool in_view = !lv_obj_is_hidden(g_page) && !shell_modal();
     if (!in_view && ai_talk_state() != AiState::Off) ai_talk_stop();
+    for (lv_obj_t* side : g_sides) lv_obj_set_hidden(side, lv_obj_is_hidden(g_page));
     if (in_view) refresh();
 }
 
@@ -234,6 +258,10 @@ bool ai_view_setup_open() { return shell_modal() && shell_modal() == g_setup; }
 void ai_view_begin() {
     g_page = shell_add_page(TAB_AI, Txt::Voice, on_knob, on_tap);
     shell_set_title_tap_cb(TAB_AI, kSubtab, on_title_tap);
+    lv_obj_set_style_border_width(g_page, 0, 0);
+    lv_obj_set_style_pad_all(g_page, 0, 0);
+    g_sides[0] = make_side(152, 208);
+    g_sides[1] = make_side(332, 28);
     g_question = make_pane(true);
     g_answer = make_pane(false);
 

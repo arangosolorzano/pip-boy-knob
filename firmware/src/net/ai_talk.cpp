@@ -14,7 +14,9 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <optional>
 
+#include "ai_turn.h"
 #include "audio_dsp.h"
 #include "byte_ring.h"
 #include "hal/audio.h"
@@ -39,12 +41,13 @@ constexpr int kPlayFrames = 480;         // 20 ms
 constexpr int kMicGain = 4;
 constexpr size_t kStartBytes = kGeminiOutRate * 2 / 5;  // 200 ms before the voice starts
 constexpr uint32_t kReadyMs = 10000, kSilentMs = 25000, kStallMs = 15000, kKeepAliveMs = 30000;
+constexpr uint32_t kWaitMs = 5 * 60 * 1000;  // for the next question
 constexpr int kNetMs = 5000;
 constexpr size_t kMaxText = 4000;
 constexpr uint32_t kStack = 16 * 1024;
 
 TaskHandle_t g_task = nullptr;
-std::atomic<bool> g_wanted{false};
+std::atomic<bool> g_wanted{false}, g_tapped{false};
 std::atomic<AiState> g_state{AiState::Off};
 std::atomic<AiError> g_error{AiError::None};
 std::atomic<uint32_t> g_received{0}, g_played{0};  // bytes of the current answer
@@ -91,16 +94,12 @@ public:
     explicit Conversation(const Buffers& b) : b_(b), ring_(b.voice, kVoice) {}
 
     AiError run() {
-        const WifiAwake awake;
+        awake_.emplace();
         AiError e = open();
         if (e == AiError::None && !audio_out_open(kGeminiOutRate)) e = AiError::Sound;
         if (e == AiError::None) {
-            if (mic_open()) {
-                e = talk();
-                mic_close();
-            } else {
-                e = AiError::Sound;
-            }
+            e = talk();
+            close_mic();
             audio_out_close();
         }
         close();
@@ -217,17 +216,23 @@ private:
 
     void handle() {
         AiMessage m;
-        const bool ok = gemini_parse(b_.message, size_, m, [this](const uint8_t* d, size_t n) {
+        bool voice = false;
+        const bool ok = gemini_parse(b_.message, size_, m, [&](const uint8_t* d, size_t n) {
+            voice = true;
+            if (!turn_.voice()) return;
             new_exchange();
             g_received += ring_.write(d, n);
         });
         if (!ok) Serial.printf("[ai] message not understood, %u bytes\n", (unsigned)size_);
         ready_ |= m.ready;
         closing_ |= m.closing;
-        turn_done_ |= m.turn_done || m.interrupted;
         last_word_ = millis();  // anything the service says counts: it only talks when there is something going on
+        const bool answer = voice || !m.said.empty();
+        if (!turn_.question()) m.heard.clear();
+        if (!turn_.text()) m.said.clear();
+        turn_done_ |= turn_.message(answer, m.turn_done || m.interrupted);
         if (m.heard.empty() && m.said.empty()) return;
-        new_exchange();
+        if (turn_.question()) new_exchange();
         std::lock_guard<std::mutex> lock(g_mutex);
         if (g_heard.size() < kMaxText) g_heard += m.heard;
         if (g_said.size() < kMaxText) g_said += m.said;
@@ -245,36 +250,73 @@ private:
     }
 
     AiError talk() {
-        listen();
+        if (!listen()) return AiError::Sound;
         while (g_wanted) {
-            if (!wifi_connected()) return AiError::NoWifi;
-            if (!receive(0)) return error_;
-            const bool speaking = g_state == AiState::Speaking;
-            if (!speaking && ring_.size() > 0 && (ring_.size() >= kStartBytes || turn_done_)) {
+            const AiState state = g_state;
+            const bool waiting = state == AiState::Waiting;
+            const bool tapped = g_tapped.exchange(false);
+            // Losing the connection between questions is nothing to report: the next tap opens another.
+            if (!wifi_connected()) return waiting ? AiError::None : AiError::NoWifi;
+            if (!receive(waiting ? 50 : 0)) return waiting ? AiError::None : error_;
+            if (waiting) {
+                if (closing_ || millis() - rested_ > kWaitMs) return AiError::None;
+                if (tapped && !listen()) return AiError::Sound;
+                if (!tapped && !keep_open()) return AiError::None;
+            } else if (tapped) {
+                if (state == AiState::Listening && !send(std::string(kGeminiAudioEnd))) return AiError::Lost;
+                rest();
+            } else if (state == AiState::Speaking) {
+                if (!speak()) return AiError::Lost;
+            } else if (ring_.size() > 0 && (ring_.size() >= kStartBytes || turn_done_)) {
+                close_mic();
                 if (!send(std::string(kGeminiAudioEnd))) return AiError::Lost;
                 g_state = AiState::Speaking;
-            } else if (speaking) {
-                if (!speak()) return AiError::Lost;
+            } else if (turn_done_) {
+                rest();  // an answer without a voice
             } else {
-                if (turn_done_) end_turn();  // an answer without a voice
-                if (closing_ || millis() - last_word_ > kSilentMs) return AiError::None;
-                if (!hear()) return AiError::Lost;
+                if (closing_) return AiError::None;
+                if (millis() - last_word_ > kSilentMs) rest();
+                else if (!hear()) return AiError::Lost;
             }
         }
         return AiError::None;
     }
 
-    void end_turn() {
+    bool listen() {
+        awake_.emplace();
+        if (!mic_open()) return false;
+        mic_on_ = true;
+        turn_.ask();
         turn_done_ = false;
-        answered_ = true;
-    }
-
-    // What the microphone kept while the speaker was talking is thrown away.
-    void listen() {
-        while (mic_read(b_.mic, kMicFrames, 0) > 0) {}
         last_word_ = window_ = millis();
         blocks_ = 0;
+        g_tapped = false;  // a second tap while the microphone was starting
         g_state = AiState::Listening;
+        return true;
+    }
+
+    // Nobody listens until the next tap, and Bluetooth gets its share of the radio back.
+    void rest() {
+        close_mic();
+        turn_.rest();
+        ring_.clear();
+        turn_done_ = false;
+        answered_ = true;
+        rested_ = millis();
+        awake_.reset();
+        g_state = AiState::Waiting;
+    }
+
+    void close_mic() {
+        if (mic_on_) mic_close();
+        mic_on_ = false;
+    }
+
+    // Two minutes without a message end the conversation: a moment of silence keeps it open.
+    bool keep_open() {
+        if (millis() - last_sent_ < kKeepAliveMs) return true;
+        memset(b_.mono, 0, kMicFrames * 2);
+        return send(b_.up, gemini_audio(b_.mono, kMicFrames, b_.up));
     }
 
     bool hear() {
@@ -300,9 +342,8 @@ private:
         n = std::min<size_t>(n, kPlayFrames * 2) & ~1u;
         if (n == 0) {
             if (turn_done_ || millis() - last_word_ > kStallMs) {
-                delay(250);  // what is left in the output, and its echo
-                end_turn();
-                listen();
+                delay(250);  // what is left in the output
+                rest();
             } else {
                 delay(10);
             }
@@ -314,20 +355,19 @@ private:
         ring_.drop(n);
         audio_out_write(b_.play, n / 2);
         g_played += n;
-        if (millis() - last_sent_ < kKeepAliveMs) return true;
-        // Two minutes without a message end the conversation: a moment of silence keeps it open.
-        memset(b_.mono, 0, kMicFrames * 2);
-        return send(b_.up, gemini_audio(b_.mono, kMicFrames, b_.up));
+        return keep_open();
     }
 
     const Buffers& b_;
     ByteRing ring_;
+    AiTurn turn_;
+    std::optional<WifiAwake> awake_;
     MicTrack mic_{kMicGain};
     esp_transport_handle_t ssl_ = nullptr, ws_ = nullptr;
-    bool connected_ = false, ready_ = false, closing_ = false, turn_done_ = false, answered_ = true;
+    bool mic_on_ = false, connected_ = false, ready_ = false, closing_ = false, turn_done_ = false, answered_ = true;
     size_t size_ = 0;
     int frame_got_ = 0, peak_ = 0, blocks_ = 0;
-    uint32_t last_word_ = 0, last_sent_ = 0, slowest_ = 0, window_ = 0;
+    uint32_t last_word_ = 0, last_sent_ = 0, rested_ = 0, slowest_ = 0, window_ = 0;
     AiError error_ = AiError::Lost;
 };
 
@@ -378,10 +418,17 @@ void ai_talk_begin() {
     }
 }
 
-void ai_talk_start() {
-    if (!g_task || g_state != AiState::Off) return;
-    g_wanted = true;
-    xTaskNotifyGive(g_task);
+void ai_talk_tap() {
+    if (!g_task) return;
+    const AiState state = g_state;
+    if (state == AiState::Off) {
+        g_wanted = true;
+        xTaskNotifyGive(g_task);
+    } else if (state == AiState::Connecting) {
+        g_wanted = false;
+    } else {
+        g_tapped = true;
+    }
 }
 void ai_talk_stop() { g_wanted = false; }
 AiState ai_talk_state() { return g_state; }

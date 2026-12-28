@@ -5,11 +5,12 @@
 
 // Conversation by voice with an AI, straight over Wi-Fi: the microphone goes up, the answer comes back spoken and in
 // text. Its own task does everything; the functions can be called from any task and do not block.
-enum class AiState { Off, Connecting, Listening, Speaking };
+// Waiting: the answer is over and the microphone is off, but the service still remembers the conversation.
+enum class AiState { Off, Connecting, Listening, Speaking, Waiting };
 
 void ai_talk_begin();
-void ai_talk_start();
-void ai_talk_stop();  // it also stops by itself after a while without a word
+void ai_talk_tap();   // asks one question; while listening or speaking, it stops that
+void ai_talk_stop();  // ends the conversation; it also ends by itself after a while without questions
 AiState ai_talk_state();
 AiError ai_talk_error();  // why the last conversation ended; None if it ended normally
 void ai_talk_text(std::string& heard, std::string& said);  // of the current exchange, ready for our fonts

@@ -33,7 +33,7 @@ All images are real screenshots taken from the device over USB.
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
 | **RADIO** | Phone music with title, media keys and volume; and three internet stations over Wi-Fi, through the speaker or the headphone output |
-| **AI** | Talk with Gemini over Wi-Fi, without a PC. Tap the title to talk, tap a text to scroll it with the knob |
+| **AI** | Talk with Gemini over Wi-Fi, without a PC. Tap the title to talk, tap a text to scroll it with the knob, tap a side for the volume |
 
 It also has:
 
