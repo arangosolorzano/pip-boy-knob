@@ -23,6 +23,7 @@ constexpr const char* kGeminiPath = "/ws/google.ai.generativelanguage.v1beta.Gen
 constexpr const char* kGeminiKeyHeader = "x-goog-api-key";
 constexpr int kGeminiInRate = 16000, kGeminiOutRate = 24000;
 
+// gemini-4-live: free without a daily limit (2026-12). gemini-live-1, the one Google recommends, allows 20 requests a day.
 std::string gemini_setup(const std::string& instructions, const std::string& language);
 constexpr size_t gemini_audio_size(size_t samples) { return base64_size(samples * 2) + 96; }
 size_t gemini_audio(const int16_t* pcm, size_t samples, char* out);  // out: gemini_audio_size(samples)

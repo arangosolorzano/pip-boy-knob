@@ -77,7 +77,7 @@ void test_json_quote_escapes_what_json_forbids() {
 
 void test_gemini_setup_asks_for_voice_and_both_transcripts() {
     const std::string seen = walk(gemini_setup("Be \"brief\"", "es"));
-    TEST_ASSERT_TRUE(seen.find("setup.model=models/gemini-live-1;") != std::string::npos);
+    TEST_ASSERT_TRUE(seen.find("setup.model=models/gemini-4-live;") != std::string::npos);
     TEST_ASSERT_TRUE(seen.find("setup.generationConfig.responseModalities=AUDIO;") != std::string::npos);
     TEST_ASSERT_TRUE(seen.find("setup.generationConfig.speechConfig.languageCode=es;") != std::string::npos);
     TEST_ASSERT_TRUE(seen.find("setup.inputAudioTranscription={;") != std::string::npos);

@@ -12,7 +12,7 @@ constexpr char kAudioFinish[] = "\"}}}";
 }  // namespace
 
 std::string gemini_setup(const std::string& instructions, const std::string& language) {
-    return "{\"setup\":{\"model\":\"models/gemini-live-1\",\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],"
+    return "{\"setup\":{\"model\":\"models/gemini-4-live\",\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],"
            "\"speechConfig\":{\"languageCode\":" + json_quote(language) + "}},"
            "\"systemInstruction\":{\"parts\":[{\"text\":" + json_quote(instructions) + "}]},"
            "\"inputAudioTranscription\":{},\"outputAudioTranscription\":{}}}";
