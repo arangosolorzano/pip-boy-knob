@@ -58,6 +58,8 @@ It also has:
 
 ### Talking with the AI
 
+<img src="docs/images/ai.png" alt="AI tab with a question in Spanish and its answer" width="328">
+
 First [set it up](#build) with your own key (step 6).
 
 | Tap | What happens |
