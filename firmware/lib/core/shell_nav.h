@@ -19,7 +19,7 @@ public:
 
     // on_control: the gesture started on a draggable control (slider), so it does not navigate.
     NavEvent on_gesture(Gesture g, int x0, int y0, bool on_control);
-    NavEvent go_to(int tab);  // straight to the first subtab of a tab
+    NavEvent go_to(int tab, int subtab = 0);  // straight to a tab
     NavEvent on_knob(int steps);  // only acts in SubTab mode
 
     int tab() const { return tab_; }

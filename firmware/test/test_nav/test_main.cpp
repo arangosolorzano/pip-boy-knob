@@ -140,6 +140,11 @@ void test_go_to_opens_the_first_subtab() {
     TEST_ASSERT_TRUE(n.mode() == KnobMode::List);
     n.go_to(3);
     TEST_ASSERT_EQUAL_INT(3, n.tab());
+    n.go_to(1, 1);
+    TEST_ASSERT_EQUAL(1, n.subtab());
+    n.go_to(1, 9);  // the last one it has
+    TEST_ASSERT_EQUAL(1, n.subtab());
+    n.go_to(3);
     TEST_ASSERT_TRUE(n.go_to(5) == NavEvent::None);
     TEST_ASSERT_TRUE(n.go_to(-1) == NavEvent::None);
     TEST_ASSERT_EQUAL_INT(3, n.tab());

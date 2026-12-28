@@ -4,6 +4,38 @@ Read this first when resuming work. Keep it short: update "Where we are" and "Ne
 
 *Last updated: 2026-12-28.*
 
+## Night of 2026-12-28: start here
+
+The user asked for a night of work on the Android app without questions, to review it in the morning. The choices made alone are marked *(mine)* in [android-app.md](docs/android-app.md).
+
+**Done**
+
+- **The app exists and builds:** `%USERPROFILE%\.pipboy-build\android\build\pip-boy-knob.apk` (0.7 MB, Android 8 and later; health needs 14). Notices with a switch per app, calls, music and volume, Google Maps, weather, steps and other health figures from Health Connect, the AI key and a Wi-Fi network for the knob. English, and Spanish on phones in Spanish.
+- **The knob understands it:** its own Bluetooth service, a new HEALTH › BODY page (distance, energy, heart, sleep), and notices of a call that go away when it stops ringing. Chronos keeps working and is ignored while our app is connected. This firmware is on the board.
+- **COMPUTER fixed:** the PC program was not running, and it also could take long to find the knob. See the COMPUTER line below.
+- **Checked:** 233 native tests, 34 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
+
+**Not checked: the app has never run on a phone.** The first test is the user's:
+
+1. Copy the APK to the phone, open it and allow the installation. Leave Chronos installed.
+2. KNOB › CONNECT THE KNOB. It should find the one already paired and say CONNECTED.
+3. ALERTS: allow access, then SEND A TEST NOTICE.
+4. HEALTH and WEATHER: allow, and look at HEALTH › BODY on the knob.
+5. Then a real notice, a call, music, a route, and the next day whether it is still connected.
+
+If it does not connect, the knob's log tells how far it got: `[app] subscribed=1` and `[app] message 1`.
+
+**What went wrong**
+
+- **The microphone was open for about a minute** (22:20 to 22:22): a test key landed on the AI tab and started a conversation, so what was heard in the room went to Google. It was stopped as soon as it was seen. `remote.py go:TAB,SUBTAB` now opens a page without going through others.
+- A test sent raw bytes and the knob took some as keys: it switched off the PC's media remote and restarted. It is on again, and settings, counters and SD card were checked: unchanged. The test command no longer allows it.
+- After that, Windows did not come back by itself until its list of services was read again.
+- Installing the Android SDK was blocked, because it meant accepting its licences for the user. It turned out not to be needed.
+
+**Nothing was pushed to GitHub**, and Pip-Boy PC was not added to the start of Windows: both are for the user to decide.
+
+**Next:** fix what the phone test shows; then stop using Chronos and remove it from the firmware, which would also free memory. An iPhone needs something separate.
+
 ## Where we are
 
 The knob boots into the shell and works with the phone. Confirmed by hand on the real board:
@@ -55,7 +87,7 @@ Internet radio over Wi-Fi **does play** on the headphones with no cable and no P
 
 ## Next steps, in order
 
-The user wants what we have polished to the maximum before the Android app is started.
+The Android app goes first (see above). After it:
 
 1. **AI by voice: the other providers.** The conversation with Gemini works: on 2026-12-28 the user confirmed it understands and answers fast. Next, ChatGPT and the rest, in [design.md](docs/design.md#ai-by-voice). ChatGPT login needs an open-source licence for this repo, still to be chosen.
    - "No free use left for now" came from the 20 free requests a day of `gemini-live-1`. The knob now uses `gemini-4-live`, without a daily limit published on 2026-12-28. The user confirmed it answers well. Check the limits again if the message returns.
@@ -63,10 +95,10 @@ The user wants what we have polished to the maximum before the Android app is st
    - Untested: whether the phone's Bluetooth link holds during a conversation (the PC's does). Wi-Fi has the radio to itself while listening and speaking, and shares it between questions (`WifiAwake` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp)).
    - The `[ai]` log lines give the time to connect, the microphone peak, the pace (`5000 ms in` should stay at 5000) and why it ended, never what is said.
 2. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
-3. **Easier steps for other people.** The user finds the Google Cloud setup too complicated for an end user, and wants it to work without Google or with an iPhone. Ideas, not decided: our own Android app reading Health Connect, and a local address on the knob that an iPhone Shortcut can post to. The local branch `steps-life-dashboard` has a signed receiver to start from. The user rejected Life Dashboard because it is one more app.
+3. **Easier steps for other people.** The user finds the Google Cloud setup too complicated for an end user, and wants it to work without Google or with an iPhone. On Android, our app reads Health Connect and needs none of it, once tried. For the iPhone, an idea not decided: a local address on the knob that an iPhone Shortcut can post to. The local branch `steps-life-dashboard` has a signed receiver to start from. The user rejected Life Dashboard because it is one more app.
 4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
-5. **Smaller:** one battery reading failed on 2026-12-27 (16 `adc oneshot read fail` lines in 0.2 s, then normal; cause unknown), phone reconnection time (13 s to over 5 minutes on 2026-12-25), VIA USB CABLE text still to be seen, and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
-6. **Next, by decision of the user on 2026-12-28:** our own Android app. It must cover what we use of Chronos, the AI and Google Health settings, the weather, steps and other health figures, and notifications. Design still to be agreed; there is no Java or Android SDK on the PC yet.
+5. **Smaller:** one battery reading failed on 2026-12-27 (16 `adc oneshot read fail` lines in 0.2 s, then normal; cause unknown), phone reconnection time (13 s to over 5 minutes on 2026-12-25), and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
+6. **Android app:** see the top of this page.
 
 Never tested: booting without an SD card, USB power without a battery, falling back to the second Wi-Fi network.
 
@@ -90,6 +122,7 @@ In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
 - `backup\nvs-before-ai-test.bin`: the same memory before the AI key test. **It holds the Wi-Fi password too.**
 - `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The radio test is in the second slot now.
 - `beats-radio\`: the radio test. `src/main.cpp` is the player; `main.cpp.connect-test` compares ways of connecting.
+- `android\`: JDK 21, Gradle and the app's build, downloaded on 2026-12-28 (`dl\` and `jdk-17` can be deleted).
 - `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch` (up to date on 2026-12-26). The lines marked PIPBOY DEBUG are only for measuring.
 
 The tests are built with `python -m platformio run` in their folder, with `PLATFORMIO_CORE_DIR` set to `%USERPROFILE%\.pio-idf` so its tools never mix with ours. `platform_packages` pins ESP-IDF 5.5.5; without it PlatformIO brings 6.1, which the library is not tested with.
@@ -98,6 +131,10 @@ The tests are built with `python -m platformio run` in their folder, with `PLATF
 
 - **Boot mark:** the program that starts is chosen by `otadata`, at 0xF000 in [our table](firmware/partitions_16mb.csv). PlatformIO writes it at 0xE000 by default, over the last page of `nvs`; `board_upload.arduino.boot_app0` in `platformio.ini` corrects it. Every upload now makes the Pip-Boy start. `slot-app0.ps1` does the same without uploading.
 - **`remote.py t` on the AI tab opens the microphone** and sends what it hears to Google. Look at a screenshot before sending keys: the user may have moved the knob. In SETTINGS, `+` and `-` change the brightness.
+- **After changing the knob's Bluetooth services, new ones go last** (`add_app()` in [chronos_link.cpp](firmware/src/phone/chronos_link.cpp)), so that what the phone and Windows remember stays valid.
+- **The app compiles against all of Android, internal parts included.** Before using something new, check that it is in the [public API](https://developer.android.com/reference).
+- **Bluetooth events on Android need `RECEIVER_EXPORTED`:** they do not come from the system itself.
+- **The app's signing key** is in `%USERPROFILE%\.pipboy-build\android\signing`. Without it, an update does not install over the app. Never publish it.
 - **Pins:** the only valid source is [pins.h](firmware/lib/core/pins.h). The published V1/V2 schematics do not match this board.
 - **Upload from PowerShell, not Git Bash.** From Git Bash it hung halfway and left a black screen; uploading again fixes it.
 - **Keep the two build folders separate** (native tests and firmware), or every upload rebuilds from scratch.
@@ -128,6 +165,15 @@ Drive the UI and take screenshots over USB (keys are listed in [debug_remote.cpp
 
 ```powershell
 & "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" firmware\tools\remote.py l "shot:capture.png" fps:16
+```
+
+`remote.py go:1,2` opens a page (tab, subtab) and `remote.py "app:3|1=Mail|2=Ana|3=Hello"` sends a message as the Android app would.
+
+The app, from Git Bash. `PIPBOY_BUILD` keeps the build out of OneDrive:
+
+```sh
+export JAVA_HOME="$USERPROFILE/.pipboy-build/android/jdk/jdk-21.0.13.1+2" PIPBOY_BUILD="$USERPROFILE/.pipboy-build/android/build"
+cd android && ./gradlew test apk
 ```
 
 `remote.py f` lists every file on the SD card. `D<folder>` plus a newline deletes a folder of its root, except `/pipboy`.

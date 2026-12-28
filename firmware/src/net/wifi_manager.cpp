@@ -8,6 +8,7 @@
 #include <atomic>
 #include <mutex>
 
+#include "app_link.h"
 #include "config_files.h"
 #include "config_parser.h"
 #include "hal/storage.h"
@@ -32,6 +33,7 @@ WifiNetwork g_wanted;
 bool g_wanted_saved = false;  // use the stored password
 std::vector<WifiFound> g_found;
 std::vector<std::string> g_saved;
+std::atomic<bool> g_has_tz{true};  // until the settings have been read, the phone's is not used
 std::string g_tz, g_ntp;  // only the task touches these; SNTP keeps the pointer to g_ntp
 
 void set_state(WifiState s, const std::string& ssid = "") {
@@ -98,7 +100,8 @@ WifiConfig load_networks() {
 void load_settings() {
     auto kv = parse_key_values(storage_read_text(kSettingsFile, kConfigMaxBytes).c_str());
     g_tz = kv["TIMEZONE"];
-    if (!g_tz.empty()) {  // the clock is still set after a restart: the time zone cannot wait for Wi-Fi
+    g_has_tz = !g_tz.empty();
+    if (g_has_tz) {  // the clock is still set after a restart: the time zone cannot wait for Wi-Fi
         setenv("TZ", g_tz.c_str(), 1);
         tzset();
     }
@@ -287,6 +290,17 @@ bool local_now(struct tm& t) {
     if (now < kValidTime) return false;
     localtime_r(&now, &t);
     return true;
+}
+void clock_from_phone(long long epoch, int seconds_east) {
+    if (epoch < kValidTime || abs(seconds_east) > 15 * 3600) return;
+    if (!g_has_tz) {
+        setenv("TZ", app_time_zone(seconds_east).c_str(), 1);
+        tzset();
+    }
+    // With a time zone and Wi-Fi, NTP keeps the clock.
+    if (g_has_tz && wifi_connected() && time(nullptr) >= kValidTime) return;
+    const timeval now = {static_cast<time_t>(epoch), 0};
+    settimeofday(&now, nullptr);
 }
 std::string clock_text() {
     struct tm t;

@@ -464,9 +464,9 @@ void shell_set_language(Lang l) {
     refresh_panel();
 }
 
-void shell_go_to(int tab) {
+void shell_go_to(int tab, int subtab) {
     if (g_nav.panel_open()) apply_event(g_nav.on_gesture(Gesture::LongPress, 0, 0, false));  // closes it
-    apply_event(g_nav.go_to(tab));
+    apply_event(g_nav.go_to(tab, subtab));
 }
 
 lv_obj_t* shell_add_modal() {

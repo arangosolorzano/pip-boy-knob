@@ -46,6 +46,11 @@ enum class Lang { En, Es, Count };
     X(StepsSetUp, "Set up from a PC: see the README", "Se configura desde un PC: mira el README") \
     X(StepsAsk, "Asking Google Health", "Consultando Google Health") X(SignIn, "SIGN IN", "ENTRAR") \
     X(PerDay, "%d / DAY", "%d / DÍA") \
+    /* Health from our Android app */ \
+    X(Body, "BODY", "CUERPO") X(Distance, "DISTANCE", "DISTANCIA") X(Energy, "ENERGY", "ENERGÍA") \
+    X(Heart, "HEART", "PULSO") X(Sleep, "SLEEP", "SUEÑO") \
+    X(BodyHint, "From the Pip-Boy app on your phone", "Desde la app Pip-Boy de tu móvil") \
+    X(StepsPhone, "They come from your phone", "Llegan desde tu móvil") \
     /* AI by voice */ \
     X(TabAi, "AI", "IA") X(Voice, "VOICE", "VOZ") X(TapTalk, "TAP TO TALK", "TOCA PARA HABLAR") \
     X(AiListening, "LISTENING", "ESCUCHANDO") X(AiSpeaking, "SPEAKING", "HABLANDO") \

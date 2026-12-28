@@ -93,10 +93,16 @@ void poll_cb(lv_timer_t*) {
         }
         code_shown = code != kNoPairCode;
     }
+    static uint32_t ringing_ms = 0;  // when the call on screen arrived; 0 without one
+    if (chronos_take_call_over() && ringing_ms && millis() - ringing_ms < 15000) {
+        shell_hide_toast();
+        ringing_ms = 0;
+    }
     PhoneAlert alert;
     if (chronos_take_alert(alert)) {
         alerts_view_add(alert);
         haptics_alert();
+        ringing_ms = alert.call ? millis() : 0;
         shell_toast(alert.call ? tr(Txt::Call) : alert.app.c_str(), alert.text.c_str(), alert.call ? 15000 : 5000);
     }
     // The latest data is kept to write it again if the language changes.

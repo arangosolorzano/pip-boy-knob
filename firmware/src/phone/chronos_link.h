@@ -3,10 +3,12 @@
 
 #include <string>
 
+#include "app_link.h"
 #include "pc_keys.h"
 #include "weather_report.h"
 
-// BLE link with the Chronos Android app (ChronosESP32 library over NimBLE). Texts arrive already
+// BLE link with the phone: our own Android app (docs/android-app.md) or Chronos (ChronosESP32 library over NimBLE).
+// While our app is connected, what comes from Chronos is ignored. Texts arrive already
 // cleaned for our fonts. The phone has to pair with the 6-digit code shown on the
 // knob's screen (new every time); until then nothing from it is accepted. Its contents are never written to Serial: they are private messages.
 void chronos_begin(const char* device_name);  // device_name must stay alive (literal)
@@ -41,6 +43,14 @@ bool chronos_take_nav(PhoneNav& out);
 
 using PhoneWeather = WeatherReport;
 bool chronos_take_weather(PhoneWeather& out);
+struct PhoneHealth {
+    std::vector<DaySteps> steps;
+    HealthToday today;
+};
+bool chronos_take_health(PhoneHealth& out);  // only from our app
+bool chronos_take_call_over();               // the call shown last is no longer ringing
+bool phone_app_connected();                  // our app, not Chronos
+void phone_app_test(const uint8_t* data, size_t len);  // a piece of a message, as if it came from the app
 
 // Phone controls. They do not block: the phone task sends them.
 enum class MediaKey { None, Previous, Toggle, Next };

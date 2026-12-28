@@ -46,10 +46,10 @@ NavEvent ShellNav::on_gesture(Gesture g, int /*x0*/, int y0, bool on_control) {
     }
 }
 
-NavEvent ShellNav::go_to(int tab) {
+NavEvent ShellNav::go_to(int tab, int subtab) {
     if (tab < 0 || tab >= tabs_) return NavEvent::None;
     tab_ = tab;
-    sub_[tab] = 0;
+    sub_[tab] = clamp(subtab, 0, sub_count_[tab] > 0 ? sub_count_[tab] - 1 : 0);
     sub_mode_ = false;
     return NavEvent::TabChanged;
 }

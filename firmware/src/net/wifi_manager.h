@@ -33,4 +33,5 @@ void wifi_forget(const std::string& ssid);
 WifiState wifi_state();
 int wifi_rssi();            // signal in dBm; 0 without a network
 bool local_now(struct tm& t);  // local time; false if still unknown
+void clock_from_phone(long long epoch, int seconds_east);  // only used for what NTP and TIMEZONE do not give
 std::string clock_text();  // "HH:MM", or "" if there is no time yet

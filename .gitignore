@@ -5,3 +5,8 @@ firmware/.pio/
 .superpowers/
 __pycache__/
 client_secret*.json
+android/.gradle/
+android/.kotlin/
+android/**/build/
+*.apk
+*.p12

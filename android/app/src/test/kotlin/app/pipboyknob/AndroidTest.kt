@@ -1,0 +1,273 @@
+package app.pipboyknob
+
+import android.app.Activity
+import android.app.Notification
+import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import app.pipboyknob.core.Forecast
+import app.pipboyknob.core.FromKnob
+import app.pipboyknob.core.Health
+import app.pipboyknob.core.Link
+import app.pipboyknob.core.Message
+import app.pipboyknob.core.Place
+import app.pipboyknob.core.Receiver
+import app.pipboyknob.core.ToKnob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h780dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class AndroidTest {
+    private val app: Context get() = RuntimeEnvironment.getApplication()
+    private val asked = mutableListOf<String>()
+
+    private val actions = object : Screen.Actions {
+        override fun tabChanged() { asked += "tab" }
+        override fun allowBluetooth() { asked += "bluetooth" }
+        override fun pair() { asked += "pair" }
+        override fun forget() { asked += "forget" }
+        override fun sendWifi(name: String, password: String) { asked += "wifi $name/$password" }
+        override fun sendKey(key: String) { asked += "key $key" }
+        override fun allowNotices() { asked += "notices" }
+        override fun appInfo() { asked += "info" }
+        override fun allowApp(id: String, on: Boolean) { asked += "app $id $on" }
+        override fun testNotice() { asked += "test" }
+        override fun allowHealth() { asked += "health" }
+        override fun refreshHealth() { asked += "refresh" }
+        override fun allowLocation() { asked += "location" }
+        override fun getKey() { asked += "getKey" }
+    }
+
+    private val today: LocalDate = LocalDate.of(2026, 12, 28)
+    private val full = Screen.State(
+        link = KnobLink.State.READY, paired = true, knob = Hub.Knob(94, onUsb = false, wifi = true, aiKey = false),
+        bluetooth = true, notices = true,
+        apps = listOf(Screen.App("a.mail", "Mail", true), Screen.App("a.chat", "Chat", false)),
+        healthAllowed = true, backgroundMissing = true,
+        health = Health(today, mapOf(today to 8240L), 6100, 1890, 71, 431), location = true,
+        place = Place(40.0, -3.0, "Springfield"),
+        forecast = Forecast(List(7) { Forecast.Day(it, it, 21 + it, 25 + it, 14 + it) }),
+    )
+
+    private fun screen() = Screen(Robolectric.buildActivity(Activity::class.java).setup().get(), actions)
+    private fun all(v: View): List<View> =
+        listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
+    private fun Screen.texts() = all(root).filterIsInstance<TextView>().map { it.text.toString() }
+    private fun Screen.tap(text: String) {
+        val v = all(root).filterIsInstance<TextView>().first { it.text.toString() == text }
+        (if (v.hasOnClickListeners()) v else v.parent as View).performClick()
+    }
+
+    private fun shot(s: Screen, name: String) {
+        val w = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+        val h = View.MeasureSpec.makeMeasureSpec(1560, View.MeasureSpec.EXACTLY)
+        s.root.measure(w, h)
+        s.root.layout(0, 0, 720, 1560)
+        val b = Bitmap.createBitmap(720, 1560, Bitmap.Config.ARGB_8888)
+        s.root.draw(Canvas(b))
+        val file = File(System.getProperty("shots"), "$name.png").also { it.parentFile!!.mkdirs() }
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // A page wider than the phone, or a tab cut short, would show here.
+        for (t in all(s.root).filterIsInstance<TextView>()) if (t.maxLines == 1) {
+            assertTrue("cut: ${t.text}", t.paint.measureText(t.text.toString()) <= t.width - t.paddingLeft - t.paddingRight + 1)
+        }
+    }
+
+    @Test fun `pages with everything working`() {
+        val s = screen()
+        for ((i, name) in listOf("knob", "alerts", "health", "weather", "ai").withIndex()) {
+            s.tab = i
+            s.show(full)
+            shot(s, name)
+        }
+        assertTrue(s.texts().any { it.contains("94%") })
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h780dp-xhdpi") fun `pages for the first time, in Spanish`() {
+        val s = screen()
+        for ((i, name) in listOf("knob", "alerts", "health", "weather", "ai").withIndex()) {
+            s.tab = i
+            s.show(Screen.State())
+            shot(s, "first-$name")
+        }
+        assertTrue(s.texts().contains("Conecta antes el knob."))
+    }
+
+    @Test fun `first asks for Bluetooth, then for the knob`() {
+        val s = screen()
+        s.show(Screen.State())
+        fun press() = all(s.root).filterIsInstance<android.widget.Button>().single().performClick()
+        press()
+        s.show(Screen.State(bluetooth = true))
+        press()
+        assertEquals(listOf("bluetooth", "pair"), asked)
+    }
+
+    @Test fun `a Wi-Fi password is sent once and not kept`() {
+        val s = screen()
+        s.show(full)
+        val (name, word) = all(s.root).filterIsInstance<EditText>()
+        name.setText("Vault ")
+        word.setText(" secret ")
+        s.tap("SEND TO THE KNOB")
+        assertEquals(listOf("wifi Vault/ secret "), asked)
+        assertEquals("", word.text.toString())
+        assertTrue(s.texts().any { it.startsWith("Sent.") })
+        s.show(full.copy(results = mapOf("wifi" to false)))
+        assertTrue(s.texts().any { it.startsWith("The knob could not connect") })
+        assertFalse(s.texts().any { it.startsWith("Sent.") })
+    }
+
+    @Test fun `news from the knob do not erase what is being typed`() {
+        val s = screen()
+        s.tab = Screen.AI
+        s.show(full)
+        all(s.root).filterIsInstance<EditText>().single().setText("abc")
+        s.show(full.copy(knob = full.knob!!.copy(battery = 93)))
+        assertEquals("abc", all(s.root).filterIsInstance<EditText>().single().text.toString())
+    }
+
+    @Test fun `without a link nothing can be sent`() {
+        val s = screen()
+        s.tab = Screen.AI
+        s.show(full.copy(link = KnobLink.State.SEARCHING))
+        assertFalse("SEND TO THE KNOB" in s.texts())
+    }
+
+    @Test fun `each app has its switch`() {
+        val s = screen()
+        s.tab = Screen.ALERTS
+        s.show(full)
+        s.tap("Mail")
+        s.tap("Chat")
+        assertEquals(listOf("app a.mail false", "app a.chat true"), asked)
+    }
+
+    private fun notice(change: Notification.Builder.() -> Unit) = Notification.Builder(app, "c").apply(change).build()
+
+    @Test fun `which notices are worth sending`() {
+        assertTrue(Notices.worth(notice { setContentTitle("a") }))
+        assertFalse(Notices.worth(notice { setOngoing(true) }))
+        assertFalse(Notices.worth(notice { setGroup("g").setGroupSummary(true) }))
+        assertFalse(Notices.worth(notice { setCategory(Notification.CATEGORY_TRANSPORT) }))
+        assertEquals("Ana" to "Hello", Notices.read(notice { setContentTitle(" Ana").setContentText("Hello ") }))
+    }
+
+    @Test fun `only a call that rings`() {
+        val full = PendingIntent.getActivity(app, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        assertTrue(Notices.rings(notice { setFullScreenIntent(full, true) }))
+        assertFalse(Notices.rings(notice { setContentTitle("00:12") }))
+        assertFalse(Notices.rings(notice { setFullScreenIntent(full, true) }.also { it.extras.putInt("android.callType", 2) }))
+        assertTrue(Notices.rings(notice {}.also { it.extras.putInt("android.callType", 1) }))
+    }
+
+    @Test fun `settings remember the place rounded and the muted apps`() {
+        val s = Settings(app)
+        assertNull(s.place)
+        s.place = Place(-40.12345, 3.98765, "Town")
+        assertEquals(Place(-40.12, 3.99, "Town"), Settings(app).place)
+        s.saw("a"); s.saw("b"); s.mute("b", true)
+        assertEquals(setOf("a", "b"), s.seen)
+        assertEquals(setOf("b"), s.muted)
+        s.mute("b", false)
+        assertEquals(emptySet<String>(), s.muted)
+    }
+
+    @Test fun `what the knob says reaches the screen and the phone`() {
+        var key = ""
+        var volume = 0
+        Hub.onKey = { key = it }
+        Hub.onVolume = { volume = it }
+        Hub.received(Message(FromKnob.STATUS).put(1, 1L).put(2, 87L).put(3, true).put(4, false).put(5, true))
+        Hub.received(Message(FromKnob.KEY).put(1, "next"))
+        Hub.received(Message(FromKnob.VOLUME).put(1, -99L))
+        Hub.received(Message(FromKnob.RESULT).put(1, "wifi").put(2, 1L))
+        assertEquals(Hub.Knob(87, onUsb = true, wifi = false, aiKey = true), Hub.knob)
+        assertEquals("next", key)
+        assertEquals(-15, volume)
+        assertEquals(true, Hub.results["wifi"])
+    }
+
+    @Test fun `the link waits when Bluetooth is off, and closes cleanly`() {
+        val link = KnobLink(app, "00:11:22:33:44:55", {}, {})
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull(link.state)
+        link.send(Message(1))
+        link.close()
+    }
+
+    // The whole conversation with a knob, over the pretend Bluetooth of Robolectric.
+    @Test fun `connects, sends and receives, and comes back after a loss`() {
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        val address = "00:11:22:33:44:55"
+        val device = shadowOf(adapter.getRemoteDevice(address))
+        device.setBondState(BluetoothDevice.BOND_BONDED)
+        val states = mutableListOf<KnobLink.State>()
+        val got = mutableListOf<Message>()
+        val main = shadowOf(Looper.getMainLooper())
+        val link = KnobLink(app, address, { states += it }, { got += it })
+        val gatt = device.bluetoothGatts.single()
+        val radio = shadowOf(gatt)
+
+        val service = BluetoothGattService(UUID.fromString(Link.SERVICE), 0)
+        val rx = BluetoothGattCharacteristic(UUID.fromString(Link.RX), BluetoothGattCharacteristic.PROPERTY_WRITE, 0)
+        val tx = BluetoothGattCharacteristic(UUID.fromString(Link.TX), BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0)
+        tx.addDescriptor(BluetoothGattDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"), 0))
+        service.addCharacteristic(rx)
+        service.addCharacteristic(tx)
+        radio.addDiscoverableService(service)
+        radio.allowCharacteristicNotification(tx)
+
+        fun drive(until: () -> Boolean) = repeat(30) { if (!until()) { main.idle(); Thread.sleep(5) } }
+        radio.notifyConnection(address)
+        drive { link.state == KnobLink.State.READY }
+        assertEquals(KnobLink.State.READY, link.state)
+
+        link.send(Message(ToKnob.HELLO).put(1, 1L))
+        main.idle()
+        assertEquals(1L, Receiver().feed(radio.latestWrittenBytes)!!.number(1))
+
+        radio.gattCallback.onCharacteristicChanged(gatt, tx, Message(FromKnob.KEY).put(1, "next").pieces(20)[0])
+        main.idle()
+        assertEquals("next", got.single().text(1))
+
+        radio.gattCallback.onConnectionStateChange(gatt, 8, BluetoothProfile.STATE_DISCONNECTED)
+        main.idle()
+        assertEquals(KnobLink.State.SEARCHING, link.state)
+        main.idleFor(3, TimeUnit.SECONDS)
+        assertEquals("a new try", 2, device.bluetoothGatts.size)
+        link.close()
+    }
+}

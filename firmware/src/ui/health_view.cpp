@@ -10,6 +10,7 @@
 #include "health_log.h"
 #include "net/steps_client.h"
 #include "net/wifi_manager.h"
+#include "phone/chronos_link.h"
 #include "shell.h"
 #include "theme.h"
 
@@ -30,6 +31,12 @@ int g_chart = HEALTH_WATER;
 
 lv_obj_t *g_row[HEALTH_ITEMS], *g_name[HEALTH_ITEMS], *g_value[HEALTH_ITEMS];
 lv_obj_t *g_minus[HEALTH_ITEMS], *g_plus[HEALTH_ITEMS];
+constexpr int kBodyRows = 4;
+constexpr Txt kBodyNames[kBodyRows] = {Txt::Distance, Txt::Energy, Txt::Heart, Txt::Sleep};
+HealthToday g_body;              // from our Android app
+bool g_phone_steps = false;      // it also brings the steps: then Google's are not used
+lv_obj_t *g_body_name[kBodyRows], *g_body_value[kBodyRows], *g_body_hint;
+
 lv_obj_t *g_title, *g_avg, *g_prev, *g_bar[7], *g_bar_value[7], *g_bar_day[7];
 
 int today() {
@@ -45,15 +52,30 @@ lv_obj_t* text(lv_obj_t* parent, const lv_font_t* font, bool dim) {
     return l;
 }
 
+void refresh_body() {
+    const bool today = g_day != 0 && g_body.day == g_day;
+    char s[kBodyRows][24] = {"--", "--", "--", "--"};
+    if (today && g_body.metres >= 0) snprintf(s[0], sizeof(s[0]), "%d.%d KM", g_body.metres / 1000, g_body.metres % 1000 / 100);
+    if (today && g_body.kcal >= 0) snprintf(s[1], sizeof(s[1]), "%d KCAL", g_body.kcal);
+    if (today && g_body.heart > 0) snprintf(s[2], sizeof(s[2]), "%d BPM", g_body.heart);
+    if (today && g_body.sleep_min >= 0) snprintf(s[3], sizeof(s[3]), "%d:%02d H", g_body.sleep_min / 60, g_body.sleep_min % 60);
+    for (int i = 0; i < kBodyRows; ++i) {
+        lv_label_set_text_static(g_body_name[i], tr(kBodyNames[i]));
+        lv_label_set_text(g_body_value[i], s[i]);
+    }
+    lv_label_set_text_static(g_body_hint, today ? "" : tr(Txt::BodyHint));
+}
+
 void refresh() {
+    refresh_body();
     for (int i = 0; i < HEALTH_ITEMS; ++i) {
         const HealthItem item = static_cast<HealthItem>(i);
         const int v = g_log.get(g_day, item);
         lv_label_set_text_static(g_name[i], tr(kNames[i]));
         // Without data from Google Health, no false zero is shown.
         const StepsState source = steps_client_state();
-        const bool sign_in = item == HEALTH_STEPS && source == StepsState::Refused;
-        const bool set_up = item == HEALTH_STEPS && source == StepsState::NoAccount && v == 0;
+        const bool sign_in = item == HEALTH_STEPS && !g_phone_steps && source == StepsState::Refused;
+        const bool set_up = item == HEALTH_STEPS && !g_phone_steps && source == StepsState::NoAccount && v == 0;
         if (item == HEALTH_STEPS) lv_obj_set_style_text_font(g_value[i], sign_in || set_up ? &font_mono_20 : &font_mono_28, 0);
         if (sign_in || set_up) lv_label_set_text_static(g_value[i], tr(sign_in ? Txt::SignIn : Txt::SetUp));
         else if (g_day == 0 || (item == HEALTH_STEPS && v == 0)) lv_label_set_text_static(g_value[i], "--");
@@ -103,8 +125,15 @@ void take_steps() {
     static StepsState shown = StepsState::NoAccount;
     const StepsState state = steps_client_state();
     std::vector<DaySteps> days;
-    if (!steps_client_take(days) && state == shown) return;
+    PhoneHealth phone;
+    const bool from_phone = chronos_take_health(phone);
+    if (!steps_client_take(days) && state == shown && !from_phone) return;
     shown = state;
+    if (from_phone) {
+        g_body = phone.today;
+        g_phone_steps = g_phone_steps || !phone.steps.empty();
+    }
+    if (g_phone_steps) days = phone.steps;
     for (const DaySteps& d : days) {
         if (g_log.get(d.day, HEALTH_STEPS) == d.steps) continue;
         g_log.set(d.day, HEALTH_STEPS, d.steps);
@@ -119,6 +148,10 @@ void on_today_knob(int steps) { change(g_sel, steps); }
 void on_today_tap(lv_obj_t* obj) {
     if (obj == g_row[HEALTH_STEPS]) {
         haptics_tick();
+        if (g_phone_steps) {
+            shell_toast(tr(Txt::Steps), tr(Txt::StepsPhone), 3000);
+            return;
+        }
         const bool ready = steps_client_state() == StepsState::Ready;
         if (ready) steps_client_refresh();
         shell_toast(tr(Txt::Steps), tr(!ready ? Txt::StepsSetUp : wifi_connected() ? Txt::StepsAsk : Txt::NoWifi), 3000);
@@ -229,6 +262,18 @@ void health_view_begin() {
     lv_obj_align(g_avg, LV_ALIGN_TOP_MID, 0, 146);
     g_prev = text(page, &font_mono_16, true);
     lv_obj_align(g_prev, LV_ALIGN_TOP_MID, 0, 165);
+
+    page = shell_add_page(TAB_HEALTH, Txt::Body);
+    for (int i = 0; i < kBodyRows; ++i) {
+        g_body_name[i] = text(page, &font_mono_20, false);
+        lv_obj_align(g_body_name[i], LV_ALIGN_TOP_LEFT, 4, 12 + i * 38);
+        g_body_value[i] = text(page, &font_mono_20, false);
+        lv_obj_align(g_body_value[i], LV_ALIGN_TOP_RIGHT, -4, 12 + i * 38);
+    }
+    g_body_hint = text(page, &font_mono_16, true);
+    lv_obj_set_width(g_body_hint, 240);
+    lv_obj_set_style_text_align(g_body_hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(g_body_hint, LV_ALIGN_TOP_MID, 0, 163);
 
     refresh();
     lv_timer_create(on_timer, 500, nullptr);

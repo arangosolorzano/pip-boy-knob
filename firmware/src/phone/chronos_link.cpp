@@ -11,6 +11,10 @@
 #include <deque>
 #include <mutex>
 
+#include "ai_setup.h"
+#include "net/ai_talk.h"
+#include "net/weather_client.h"
+#include "net/wifi_manager.h"
 #include "peer_roles.h"
 #include "phone_text.h"
 
@@ -35,28 +39,39 @@ std::atomic<int> g_pc_volume{0};
 uint32_t g_code = kNoPairCode;
 bool g_code_new = false;
 
+// Our own app.
+std::atomic<bool> g_app{false};        // connected: it wins over Chronos
+std::atomic<bool> g_app_hello{false};  // it wants to know how the knob is
+std::deque<AppMessage> g_messages;     // complete ones, for the phone task
+AppReceiver g_receiver;                // only the NimBLE task (or the test) uses it
+PhoneHealth g_health;
+bool g_health_new = false, g_call_over = false;
+
 std::string clean(const String& s, int max_chars) { return clean_text(s.c_str(), max_chars); }
 
 void on_connection(bool connected) {
     g_connected = connected;
     Serial.printf("[phone] %s\n", connected ? "connected" : "disconnected");
     if (connected) return;
+    g_app = false;
     std::lock_guard<std::mutex> lock(g_mutex);
+    g_messages.clear();
     g_music = PhoneMusic();
     g_nav = PhoneNav();
     g_music_new = g_nav_new = true;
 }
 
-void set_alert(const String& app, const String& title, const String& text, bool call) {
+void set_alert(const char* app, const char* title, const char* text, bool call) {
     PhoneAlert a;
-    a.app = clean(app, 18);
-    a.title = clean(title, 24);
+    a.app = clean_text(app, 18);
+    a.title = clean_text(title, 24);
     a.text = a.title;
-    const std::string body = clean(text, 60);
+    const std::string body = clean_text(text, 60);
     if (!a.text.empty() && !body.empty()) a.text += ": ";
     a.text += body;
     a.call = call;
     std::lock_guard<std::mutex> lock(g_mutex);
+    if (call) g_call_over = false;
     g_alerts.push_back(a);
     if (g_alerts.size() > 10) g_alerts.pop_front();
 }
@@ -64,7 +79,7 @@ void set_alert(const String& app, const String& title, const String& text, bool 
 void on_notification(Notification n) {
     Serial.printf("[phone] notification icon=%d title=%u chars text=%u chars\n", n.icon, n.title.length(),
                   n.message.length());
-    set_alert(n.app, n.title, n.message, false);
+    if (!g_app) set_alert(n.app.c_str(), n.title.c_str(), n.message.c_str(), false);
 }
 
 // The library silently drops notices whose state is not 2: this shows whether the phone sent one at all.
@@ -76,10 +91,11 @@ void on_packet(uint8_t* data, int len) {
 
 void on_ringer(String caller, bool ringing) {
     Serial.printf("[phone] call %s\n", ringing ? "ringing" : "ended");
-    if (ringing) set_alert("", caller, "", true);
+    if (ringing && !g_app) set_alert("", caller.c_str(), "", true);
 }
 
 void copy_music() {
+    if (g_app) return;
     const MusicInfo& m = g_watch->getMusicInfo();
     Serial.printf("[phone] music state=%u title=%u artist=%u app=%u chars\n", m.state, m.title.length(),
                   m.artist.length(), m.appName.length());
@@ -89,6 +105,7 @@ void copy_music() {
 }
 
 void copy_nav() {
+    if (g_app) return;
     const Navigation& n = g_watch->getNavigation();
     Serial.printf("[phone] nav active=%d nav=%d icon=%d title=%u dir=%u eta=%u dist=%u dur=%u chars\n", n.active,
                   n.isNavigation, n.hasIcon, n.title.length(), n.directions.length(), n.eta.length(),
@@ -106,6 +123,7 @@ void copy_nav() {
 }
 
 void copy_weather() {
+    if (g_app) return;
     PhoneWeather w;
     // The library never initialises its counter: until the first forecast arrives it holds garbage.
     const int count = g_watch->getWeatherCount();
@@ -125,6 +143,30 @@ void on_config(Config config, uint32_t a, uint32_t) {
     if (config == CF_MUSIC) copy_music();
     if (config == CF_WEATHER) copy_weather();
     if (config == CF_NAV_DATA || (config == CF_NAV_ICON && a == 2)) copy_nav();  // the icon arrives in 3 chunks
+}
+
+// Messages of our own app. Only their type and size go to the log.
+void take_piece(const uint8_t* data, size_t len) {
+    AppMessage m;
+    if (!g_receiver.feed(data, len, m)) return;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_messages.size() < 16) g_messages.push_back(m);
+}
+
+void app_route(const AppMessage& m) {
+    PhoneNav n;
+    n.active = m.number(1, 0) == 1;
+    n.title = clean_text(m.text(2), 16);
+    n.directions = clean_text(m.text(3), 70);
+    n.eta = clean_text(m.text(4), 24);
+    n.distance = clean_text(m.text(5), 12);
+    n.duration = clean_text(m.text(6), 14);
+    const std::string icon = m.text(7);
+    n.has_icon = icon.size() == sizeof(n.icon);
+    if (n.has_icon) memcpy(n.icon, icon.data(), sizeof(n.icon));
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_nav = n;
+    g_nav_new = true;
 }
 
 void show_code(uint32_t code) {
@@ -163,6 +205,7 @@ public:
             NimBLEDevice::stopAdvertising();
         }
         if (hid) add_hid();
+        add_app();  // the last one, so that what Windows and the phone remember of the others stays valid
         Serial.printf("[ble] known phone=%d pc=%d, pc service=%d\n", !known_phone_.empty(), !known_pc_.empty(), hid);
     }
 
@@ -204,6 +247,16 @@ public:
 
     void set_battery(int percent) {
         if (hid_) hid_->setBatteryLevel(static_cast<uint8_t>(percent), true);
+    }
+
+    void send_app(const AppMessage& m) {
+        const uint16_t phone = phone_;
+        if (phone == PeerRoles::kNone) return;
+        const uint16_t mtu = server_->getPeerMTU(phone);
+        for (const std::string& piece : m.pieces(mtu > 23 ? mtu - 3 : 20)) {
+            const auto* data = reinterpret_cast<const uint8_t*>(piece.data());
+            for (int i = 0; i < 10 && !app_tx_->notify(data, piece.size(), phone); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+        }
     }
 
     bool pc_connected() const { return pc_ != PeerRoles::kNone; }
@@ -278,6 +331,12 @@ public:
             Serial.printf("[pc] media remote %s, pc=%d\n", value ? "in use" : "released", pc_connected());
             return;
         }
+        if (c == app_tx_) {
+            Serial.printf("[app] subscribed=%d\n", value);
+            // It counts as connected when it writes: a subscription may be one remembered from another day.
+            if (!value && handle == phone_) g_app = false;
+            return;
+        }
         if (c != tx_) return;
         Serial.printf("[phone] data channel subscribed=%d\n", value);
         if (handle == phone_) {
@@ -291,7 +350,15 @@ public:
     void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
         if (!info.isAuthenticated()) return;
         if (info.getConnHandle() != phone_) claim_phone(info);
-        if (info.getConnHandle() == phone_) char_cb().onWrite(c, info);
+        if (info.getConnHandle() != phone_) return;
+        if (c == app_rx_) {
+            if (!g_app) g_receiver.reset();
+            g_app = true;
+            const NimBLEAttValue v = c->getValue();
+            take_piece(v.data(), v.size());
+            return;
+        }
+        char_cb().onWrite(c, info);
     }
 
 private:
@@ -336,13 +403,23 @@ private:
         NimBLEDevice::getAdvertising()->addServiceUUID(hid->getHidService()->getUUID());
     }
 
+    void add_app() {
+        NimBLEService* service = server_->createService(kAppService);
+        app_rx_ = service->createCharacteristic(
+            kAppRx, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN);
+        app_tx_ = service->createCharacteristic(kAppTx, NIMBLE_PROPERTY::NOTIFY);
+        app_rx_->setCallbacks(this);
+        app_tx_->setCallbacks(this);
+        service->start();
+    }
+
     void send_report(const uint8_t (&report)[2], uint16_t handle) {
         for (int i = 0; i < 10 && !report_->notify(report, sizeof(report), handle); ++i) vTaskDelay(pdMS_TO_TICKS(10));
     }
 
     NimBLEServer* server_ = nullptr;
     NimBLEHIDDevice* hid_ = nullptr;
-    NimBLECharacteristic *tx_ = nullptr, *report_ = nullptr;
+    NimBLECharacteristic *tx_ = nullptr, *report_ = nullptr, *app_rx_ = nullptr, *app_tx_ = nullptr;
     std::mutex mutex_;  // protects roles_, known_phone_, known_pc_ and save_peers_
     PeerRoles roles_;
     std::string known_phone_, known_pc_;
@@ -352,10 +429,107 @@ private:
 };
 Guard g_guard;
 
+bool g_joining = false;  // the app asked for a Wi-Fi network and waits for the result
+
+void app_setting(const AppMessage& m) {
+    const std::string name = m.text(1), value = m.text(2);
+    if (name == "ai_key") {
+        const std::string key = clean_ai_key(value);
+        const bool ok = !key.empty() && ai_talk_set_key(key);
+        g_guard.send_app(AppMessage(KNOB_RESULT).put(1, name).put(2, ok));
+        g_app_hello = true;
+    } else if (name == "wifi") {
+        const size_t line = value.find('\n');
+        WifiNetwork n;
+        n.ssid = value.substr(0, line);
+        if (line != std::string::npos) n.password = value.substr(line + 1);
+        if (n.ssid.empty()) {
+            g_guard.send_app(AppMessage(KNOB_RESULT).put(1, name).put(2, 0));
+            return;
+        }
+        wifi_join(n);
+        g_joining = true;
+    }
+}
+
+void app_message(const AppMessage& m) {
+    switch (m.type()) {
+        case APP_HELLO: g_app_hello = true; break;
+        case APP_TIME: clock_from_phone(m.number(1, 0), static_cast<int>(m.number(2, 0))); break;
+        case APP_ALERT: set_alert(m.text(1).c_str(), m.text(2).c_str(), m.text(3).c_str(), m.number(4, 0) == 1); break;
+        case APP_CALL_OVER: {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_call_over = true;
+            break;
+        }
+        case APP_MUSIC: {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_music = {clean_text(m.text(1), 60), clean_text(m.text(2), 38), clean_text(m.text(3), 24), m.number(4, 0) == 1};
+            g_music_new = true;
+            break;
+        }
+        case APP_ROUTE: app_route(m); break;
+        case APP_WEATHER: {
+            PhoneWeather w;
+            if (!app_weather(m, w)) break;
+            w.city = clean_text(w.city, 20);
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_weather = w;
+            g_weather_new = true;
+            break;
+        }
+        case APP_PLACE: {
+            WeatherPlace place;
+            if (parse_weather_place(m.text(1), m.text(2), clean_text(m.text(3), 20), place)) weather_client_set_place(place);
+            break;
+        }
+        case APP_HEALTH: {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_health = {app_steps(m), app_health(m)};
+            g_health_new = true;
+            break;
+        }
+        case APP_SETTING: app_setting(m); break;
+        default: break;
+    }
+}
+
+void app_poll() {
+    for (;;) {
+        AppMessage m;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (g_messages.empty()) break;
+            m = g_messages.front();
+            g_messages.pop_front();
+        }
+        app_message(m);
+        Serial.printf("[app] message %d, stack left=%u\n", m.type(), (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+    }
+    const WifiJoin join = wifi_join_state();
+    if (g_joining && join != WifiJoin::Trying && join != WifiJoin::Idle) {
+        g_joining = false;
+        g_guard.send_app(AppMessage(KNOB_RESULT).put(1, "wifi").put(2, join == WifiJoin::Done));
+    }
+    if (!g_app) return;
+    static int last = -1;
+    const int now = g_battery * 8 + g_charging * 4 + wifi_connected() * 2 + ai_talk_has_key();
+    if (!g_app_hello.exchange(false) && now == last) return;
+    last = now;
+    g_guard.send_app(AppMessage(KNOB_STATUS).put(1, kAppProtocol).put(2, g_battery).put(3, g_charging)
+                         .put(4, wifi_connected()).put(5, ai_talk_has_key()));
+}
+
 void send_keys() {
     const MediaKey key = g_key.exchange(MediaKey::None);
     const int volume = std::max(-15, std::min(15, g_volume.exchange(0)));  // the phone has about 15 steps
     if (!g_connected) return;
+    if (g_app) {
+        constexpr const char* names[] = {"", "previous", "toggle", "next"};
+        if (key != MediaKey::None) g_guard.send_app(AppMessage(KNOB_KEY).put(1, names[static_cast<int>(key)]));
+        if (volume) g_guard.send_app(AppMessage(KNOB_VOLUME).put(1, volume));
+        return;
+    }
     if (key == MediaKey::Previous) g_watch->musicControl(MUSIC_PREVIOUS);
     if (key == MediaKey::Toggle) g_watch->musicControl(MUSIC_TOGGLE);
     if (key == MediaKey::Next) g_watch->musicControl(MUSIC_NEXT);
@@ -378,6 +552,7 @@ void phone_task(void*) {
         g_guard.check_timeout();
         g_guard.keep_advertising();
         g_guard.save_known_peers();
+        app_poll();
         send_keys();
         send_pc_keys();
         vTaskDelay(pdMS_TO_TICKS(20));
@@ -401,7 +576,7 @@ void init_task(void* name) {
     // After begin(): before it, the library uses a BLE characteristic not yet created and the board reboots.
     g_watch->setNotifyBattery(false);
     Serial.printf("[phone] advertising, init stack left=%u\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
-    xTaskCreatePinnedToCore(phone_task, "phone", 4096, nullptr, 1, nullptr, 0);
+    xTaskCreatePinnedToCore(phone_task, "phone", 5120, nullptr, 1, nullptr, 0);
     vTaskDelete(nullptr);
 }
 
@@ -448,6 +623,21 @@ bool chronos_take_alert(PhoneAlert& out) {
 bool chronos_take_music(PhoneMusic& out) { return take(out, g_music, g_music_new); }
 bool chronos_take_nav(PhoneNav& out) { return take(out, g_nav, g_nav_new); }
 bool chronos_take_weather(PhoneWeather& out) { return take(out, g_weather, g_weather_new); }
+bool chronos_take_health(PhoneHealth& out) { return take(out, g_health, g_health_new); }
+bool chronos_take_call_over() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const bool over = g_call_over;
+    g_call_over = false;
+    return over;
+}
+bool phone_app_connected() { return g_app; }
+void phone_app_test(const uint8_t* data, size_t len) {
+    static AppReceiver receiver;
+    AppMessage m;
+    if (!receiver.feed(data, len, m)) return;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_messages.push_back(m);
+}
 void chronos_media(MediaKey key) { g_key = key; }
 void chronos_volume(int steps) { g_volume += steps; }
 bool ble_pc_connected() { return g_guard.pc_connected(); }

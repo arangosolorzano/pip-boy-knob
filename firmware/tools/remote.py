@@ -1,7 +1,8 @@
 # Drives the knob from the PC over the serial port: gestures, knob, screenshots and FPS (see src/debug_remote.cpp).
 # Usage (with PlatformIO's Python, which includes pyserial):
 #   python firmware\tools\remote.py <steps...>
-# Each step is a string of keys (l r u d h t b c i j m e k g y z x a v f + - n q), "shot:PATH.png" to save a screenshot, "tap:X,Y", "wait:SECONDS" or
+# Each step is a string of keys (l r u d h t b c i j m e k g y z x a v f + - n q), "shot:PATH.png" to save a screenshot, "tap:X,Y", "go:TAB,SUBTAB"
+# (0 STAT, 1 HEALTH, 2 WEATHER, 3 ALERTS, 4 MAP, 5 RADIO, 6 AI), "app:TYPE|TAG=TEXT|TAG=TEXT" (a message of the Android app), "wait:SECONDS" or
 # "fps:SECONDS" to keep turning the knob and show the FPS the board reports.
 import re
 import struct
@@ -71,6 +72,23 @@ def shot(s, path):
     sys.exit("snapshot failed")
 
 
+def app_message(s, kind, fields):
+    """As the Android app would send it (docs/android-app.md), piece by piece, waiting for each one to be taken."""
+    body = b"".join(bytes([tag]) + len(v).to_bytes(2, "little") + v for tag, v in fields)
+    for at in range(0, max(1, len(body)), 90):
+        piece = bytes([kind | (0x80 if at + 90 < len(body) else 0)]) + body[at:at + 90]
+        s.write(b"A" + b"".join(bytes([48 + (b >> 4), 48 + (b & 15)]) for b in piece) + b"\n")
+        end = time.time() + 3
+        while time.time() < end:
+            line = s.readline()
+            if b"[remote] app OK" in line:
+                break
+            if b"[remote] app FAILED" in line:
+                sys.exit("app message FAILED")
+        else:
+            sys.exit("no answer to the app message")
+
+
 def fps(s, secs):
     end = time.time() + secs
     i = 0
@@ -96,6 +114,12 @@ if __name__ == "__main__":
         elif step.startswith("tap:"):  # tap:X,Y
             port.write(b"T" + step[4:].encode() + b"\n")
             time.sleep(0.25)
+        elif step.startswith("go:"):
+            port.write(b"G" + step[3:].encode() + b"\n")
+            time.sleep(0.4)
+        elif step.startswith("app:"):  # "|" separates the fields: the texts may have commas
+            kind, *fields = step[4:].split("|")
+            app_message(port, int(kind), [(int(t), v.encode()) for t, v in (f.split("=", 1) for f in fields)])
         elif step.startswith("wait:"):
             time.sleep(float(step[5:]))
         else:

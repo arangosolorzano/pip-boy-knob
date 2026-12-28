@@ -77,6 +77,31 @@ void tap_point() {
     if (comma > 0) shell_on_gesture(Gesture::Tap, at.substring(0, comma).toInt(), at.substring(comma + 1).toInt());
 }
 
+// "G<tab>,<subtab>\n": opens that page, without going through others.
+void open_page() {
+    Serial.setTimeout(200);
+    const String to = Serial.readStringUntil('\n');
+    const int comma = to.indexOf(',');
+    if (comma > 0) shell_go_to(to.substring(0, comma).toInt(), to.substring(comma + 1).toInt());
+}
+
+// "A<piece>\n": a piece of a message of the Android app (docs/android-app.md), to test it without a phone. Each byte is
+// two characters from '0' to '?': if one is lost, none of the rest can be taken for a command.
+void receive_app_message() {
+    Serial.setTimeout(500);
+    const String line = Serial.readStringUntil('\n');
+    uint8_t piece[100];
+    const size_t len = line.length() / 2;
+    bool ok = len > 0 && line.length() % 2 == 0 && len <= sizeof(piece);
+    for (size_t i = 0; ok && i < len; ++i) {
+        const int high = line[i * 2] - '0', low = line[i * 2 + 1] - '0';
+        ok = high >= 0 && high < 16 && low >= 0 && low < 16;
+        piece[i] = high << 4 | (low & 15);
+    }
+    if (ok) phone_app_test(piece, len);
+    Serial.printf("\n[remote] app %s\n", ok ? "OK" : "FAILED");
+}
+
 void poll_cb(lv_timer_t*) {
     while (Serial.available()) {
         switch (Serial.read()) {
@@ -108,6 +133,8 @@ void poll_cb(lv_timer_t*) {
             case 'T': tap_point(); break;
             case 'D': remove_card_folder(); break;
             case 'W': receive_config(); break;
+            case 'G': open_page(); break;
+            case 'A': receive_app_message(); break;
             default: break;
         }
     }
