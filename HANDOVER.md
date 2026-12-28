@@ -30,6 +30,7 @@ If it does not connect, the knob's log tells how far it got: `[app] subscribed=1
 - **The microphone was open for about a minute** (22:20 to 22:22): a test key landed on the AI tab and started a conversation, so what was heard in the room went to Google. It was stopped as soon as it was seen. `remote.py go:TAB,SUBTAB` now opens a page without going through others.
 - A test sent raw bytes and the knob took some as keys: it switched off the PC's media remote and restarted. It is on again, and settings, counters and SD card were checked: unchanged. The test command no longer allows it.
 - After that, Windows did not come back by itself until its list of services was read again.
+- **The phone (Chronos) has been away since about 22:48**, after the restarts of the knob, and was still away at the last look; only the PC came back. The cause is not known: the phone may just have been far away or asleep. If it does not return with the phone next to the knob and Chronos open, compare with "Open problem: the phone link" below, because the new Bluetooth service is a suspect.
 - Installing the Android SDK was blocked, because it meant accepting its licences for the user. It turned out not to be needed.
 
 **Nothing was pushed to GitHub**, and Pip-Boy PC was not added to the start of Windows: both are for the user to decide.
