@@ -13,7 +13,7 @@
 
 </div>
 
-Custom firmware for the [Waveshare ESP32-S3-Knob-Touch-LCD-1.8](https://www.waveshare.com/wiki/ESP32-S3-Knob-Touch-LCD-1.8). It connects to an Android phone over Bluetooth and shows notifications, music, directions and weather on a CRT-style screen. Every click of the knob gives a short vibration.
+Custom firmware for the [Waveshare ESP32-S3-Knob-Touch-LCD-1.8](https://www.waveshare.com/wiki/ESP32-S3-Knob-Touch-LCD-1.8). It shows notifications, music and directions from an Android phone over Bluetooth, and gets the weather, internet radio and a voice AI by itself over Wi-Fi, all on a CRT-style screen. Every click of the knob gives a short vibration.
 
 > **Status:** work in progress, tested on a single board. See [what works](#features) and the [roadmap](docs/design.md#roadmap).
 
@@ -33,7 +33,7 @@ All images are real screenshots taken from the device over USB.
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
 | **RADIO** | Phone music with title, media keys and volume; and three internet stations over Wi-Fi, through the speaker or the headphone output |
-| **AI** | Talk with Gemini over Wi-Fi, without a PC. Tap the title to talk, tap a text to scroll it with the knob, tap a side for the volume |
+| **AI** | Ask Gemini out loud, over Wi-Fi and without a PC. It answers with a voice and with [text you can scroll](#talking-with-the-ai) |
 
 It also has:
 
@@ -52,9 +52,23 @@ It also has:
 |---|---|
 | Turn the knob | Move the selection or change a value |
 | Swipe left or right | Change tab |
-| Tap the top arc | Switch the knob between list and subtab; in AI, start or stop talking |
+| Tap the top arc | Switch the knob between list and subtab; in AI, ask a question or stop it |
 | Swipe up from the bottom edge | Settings |
 | Long press | Back |
+
+### Talking with the AI
+
+First [set it up](#build) with your own key (step 6).
+
+| Tap | What happens |
+|---|---|
+| The top arc | Asks a question: speak when it says LISTENING. While it listens or speaks, stops it |
+| The question or the answer | The knob scrolls that text |
+| Either side | The knob changes the volume |
+
+- **One question per tap.** The microphone is off the rest of the time.
+- **It remembers the conversation** for 5 minutes, while you stay in the tab.
+- **"No free use left for now"** means Google's free limit was reached. Wait a minute and try again.
 
 ## Hardware
 
@@ -97,7 +111,7 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
 
-**6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. The key is stored in the knob without encryption, and with a free key Google may use what you say to improve its products.
+**6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. See [Privacy](#privacy) for what happens with the key and with what you say.
 
 ### Tests
 
@@ -115,6 +129,8 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 
 - Phone data is only accepted after pairing with the code.
 - The PC's figures are sent unencrypted, and only inside the local network.
+- What you ask the AI, as sound, goes to Google over an encrypted connection. With a free key, Google may use it to improve its products. The conversation is not saved on the knob.
+- The AI key is kept in the knob **unencrypted**, like the Wi-Fi passwords. SETTINGS › RESET erases both.
 - Notification texts never go to the serial log. The history lives in memory and is lost on power-off.
 - After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
 
@@ -123,7 +139,7 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 ```
 firmware/lib/core   logic without hardware, unit tested
 firmware/src/hal    drivers for the board
-firmware/src/net    Wi-Fi and time
+firmware/src/net    Wi-Fi, time, weather, radio and AI
 firmware/src/phone  Bluetooth link with the phone
 firmware/src/ui     interface, themes and fonts
 firmware/tools      setup wizard, remote control, screenshots
