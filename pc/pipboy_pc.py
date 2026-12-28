@@ -23,6 +23,8 @@ LOST_S = 5.0  # without answers for this long, search again
 ANSWER = b"PIPKNOB1"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"  # of this user; Task Manager lists it
 RUN_NAME = "PipBoyKnob"
+ADDRESS_FILE = os.path.join(os.environ.get("LOCALAPPDATA", ""), RUN_NAME, "knob.txt")
+SEARCH_S = 0.25  # between searches
 
 
 def build_message(values):
@@ -146,11 +148,35 @@ def local_addresses():
         return []
 
 
-class KnobLink:
-    """Broadcasts through every adapter until the knob answers; then talks only to it."""
+def load_address(path=ADDRESS_FILE):
+    """Where the knob was last time, or None."""
+    try:
+        with open(path) as f:
+            address = f.read(64).strip()
+        socket.inet_aton(address)
+        return address
+    except (OSError, ValueError):
+        return None
 
-    def __init__(self, addresses, port=PORT, search="255.255.255.255"):
-        self.port, self.search = port, search
+
+def save_address(path, address):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(address)
+    except OSError:
+        pass  # only a shortcut for the next time
+
+
+class KnobLink:
+    """Broadcasts through every adapter until the knob answers; then talks only to it.
+
+    Wi-Fi does not repeat a lost broadcast: half of them were lost in a test, up to ten in a row. Direct messages
+    are repeated, so the last known address is also tried.
+    """
+
+    def __init__(self, addresses, port=PORT, search="255.255.255.255", last=None):
+        self.port, self.search, self.last = port, search, last
         self.knob, self.via, self.heard = None, None, 0.0
         self.sockets = []
         for a in addresses:
@@ -167,11 +193,13 @@ class KnobLink:
     def send(self, message, now):
         if self.knob and now - self.heard > LOST_S:
             self.knob = None
+        targets = [self.knob] if self.knob else [t for t in (self.last, self.search) if t]
         for s in [self.via] if self.knob else self.sockets:
-            try:
-                s.sendto(message, (self.knob or self.search, self.port))
-            except OSError:
-                pass  # adapter without a network right now
+            for target in targets:
+                try:
+                    s.sendto(message, (target, self.port))
+                except OSError:
+                    pass  # adapter without a network right now
 
     def listen(self, seconds, now):
         """Waits that long for answers."""
@@ -190,6 +218,7 @@ class KnobLink:
                     continue  # Windows reports here that the other side rejected a message
                 if data == ANSWER:
                     self.knob, self.via, self.heard = who[0], s, now
+                    self.last = who[0]
 
     def close(self):
         for s in self.sockets:
@@ -238,21 +267,29 @@ def main():
         sys.exit("It is already running.")
     readings = Readings()
     addresses = local_addresses()
-    link = KnobLink(addresses)
+    saved = load_address()
+    link = KnobLink(addresses, last=saved)
     print("Pip-Boy knob: computer figures. Close this window or press Ctrl+C to stop.")
     if not readings.nvidia.lib:
         print("No NVIDIA card found: GPU figures will be empty.")
-    readings.read()
+    message = build_message(readings.read())
     next_at = time.monotonic() + 1
     try:
         while True:
+            while not link.knob and next_at - time.monotonic() > SEARCH_S:
+                link.listen(SEARCH_S, time.monotonic())
+                if not link.knob:
+                    link.send(message, time.monotonic())
             link.listen(max(0, next_at - time.monotonic()), time.monotonic())
+            if link.knob and link.knob != saved:
+                saved = link.knob
+                save_address(ADDRESS_FILE, saved)
             now = time.monotonic()
             next_at = max(next_at + 1, now)  # after sleeping, do not catch up
             if not link.knob and local_addresses() != addresses:  # changed network
                 link.close()
                 addresses = local_addresses()
-                link = KnobLink(addresses)
+                link = KnobLink(addresses, last=saved)
             message = build_message(readings.read())
             link.send(message, now)
             show(("Connected. " if link.knob else "Looking for the knob... ") + message.decode()[7:])

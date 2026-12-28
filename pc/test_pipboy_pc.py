@@ -1,5 +1,7 @@
 """Tests for pipboy_pc.py: python -m unittest discover pc"""
+import os
 import socket
+import tempfile
 import unittest
 
 import pipboy_pc as app
@@ -58,6 +60,25 @@ class Link(unittest.TestCase):
         self.link.listen(0.5, 0.0)
         self.link.send(b"two", app.LOST_S + 0.1)
         self.assertIsNone(self.link.knob)
+
+    def test_calls_the_last_knob_directly_while_searching(self):
+        # Wi-Fi drops about half of the broadcasts; direct messages arrive.
+        link = app.KnobLink(["127.0.0.1"], self.knob.getsockname()[1], search="127.0.0.2", last="127.0.0.1")
+        self.addCleanup(link.close)
+        link.send(b"one", 0.0)
+        self.assertEqual(self.answer(), b"one")
+        link.listen(0.5, 0.1)
+        self.assertEqual(link.knob, "127.0.0.1")
+
+    def test_remembers_the_address_between_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "new", "knob.txt")
+            self.assertIsNone(app.load_address(path))
+            app.save_address(path, "10.0.0.7")
+            self.assertEqual(app.load_address(path), "10.0.0.7")
+            with open(path, "w") as f:
+                f.write("not an address")
+            self.assertIsNone(app.load_address(path))
 
     def test_ignores_other_answers(self):
         self.link.send(b"one", 0.0)
