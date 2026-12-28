@@ -61,4 +61,4 @@ void chronos_volume(int steps);  // + up, - down
 bool ble_pc_connected();  // a paired PC (never the phone) is using the remote
 void ble_pc_key(PcKey key);  // these do not block either
 void ble_pc_volume(int steps);
-void ble_pc_toggle_service();  // test: turns the media remote service on or off and restarts the knob
+void ble_pc_set_service(bool on);  // test: turns the media remote service on or off and restarts the knob

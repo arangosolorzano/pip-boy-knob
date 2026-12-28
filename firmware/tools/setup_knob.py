@@ -47,7 +47,7 @@ def ask_network(title, priority):
 def send(port, kind, text):
     data = text.encode("utf-8")
     port.reset_input_buffer()
-    port.write(b"W%s %d\n" % (kind.encode(), len(data)))
+    port.write(b"@W%s %d\n" % (kind.encode(), len(data)))
     time.sleep(0.3)  # until the knob starts reading: it only holds 256 bytes, and the rest would be lost
     for at in range(0, len(data), 128):
         port.write(data[at:at + 128])

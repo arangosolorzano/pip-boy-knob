@@ -13,7 +13,7 @@ The user asked for a night of work on the Android app without questions, to revi
 - **The app exists and builds:** `%USERPROFILE%\.pipboy-build\android\build\pip-boy-knob.apk` (0.7 MB, Android 8 and later; health needs 14). Notices with a switch per app, calls, music and volume, Google Maps, weather, steps and other health figures from Health Connect, the AI key and a Wi-Fi network for the knob. English, and Spanish on phones in Spanish.
 - **The knob understands it:** its own Bluetooth service, a new HEALTH › BODY page (distance, energy, heart, sleep), and notices of a call that go away when it stops ringing. Chronos keeps working and is ignored while our app is connected. This firmware is on the board.
 - **COMPUTER fixed:** the PC program was not running, and it also could take long to find the knob. See the COMPUTER line below.
-- **Checked:** 233 native tests, 34 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
+- **Checked:** 239 native tests, 34 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
 
 **Not checked: the app has never run on a phone.** The first test is the user's:
 
@@ -27,9 +27,9 @@ If it does not connect, the knob's log tells how far it got: `[app] subscribed=1
 
 **What went wrong**
 
-- **The microphone was open for about a minute** (22:20 to 22:22): a test key landed on the AI tab and started a conversation, so what was heard in the room went to Google. It was stopped as soon as it was seen. `remote.py go:TAB,SUBTAB` now opens a page without going through others.
-- A test sent raw bytes and the knob took some as keys: it switched off the PC's media remote and restarted. It is on again, and settings, counters and SD card were checked: unchanged. The test command no longer allows it.
-- After that, Windows did not come back by itself until its list of services was read again.
+- **The microphone was open for about a minute** (22:20 to 22:22): a test key landed on the AI tab and started a conversation, so what was heard in the room went to Google. *Fixed:* a simulated tap can no longer open it, only a finger. Checked on the board.
+- **A test sent raw bytes and the knob took some as keys:** it switched off the PC's media remote and restarted. Settings, counters and SD card were checked: unchanged. *Fixed:* the knob now obeys only whole lines that start with `@` ([command_line.h](firmware/lib/core/command_line.h)), and what lasts needs its full name. 6,000 random bytes on the board did nothing.
+- **After that, Windows did not come back by itself** until its list of services was read again. Probably, with the media remote gone it had no reason to connect. That needs the remote to be switched off, which can no longer happen by accident; if it ever does, remove PIPBOY-KNOB in Windows and pair again. After normal restarts and uploads it returns by itself.
 - **The phone (Chronos) has been away since about 22:48**, after the restarts of the knob, and was still away at the last look; only the PC came back. The cause is not known: the phone may just have been far away or asleep. If it does not return with the phone next to the knob and Chronos open, compare with "Open problem: the phone link" below, because the new Bluetooth service is a suspect.
 - Installing the Android SDK was blocked, because it meant accepting its licences for the user. It turned out not to be needed.
 
@@ -70,7 +70,7 @@ On the evening of 2026-12-24 the phone connected 11 times and closed the link it
 
 - It has not come back: it stayed connected all night, and after restarting the knob the PC returned in seconds and the phone in about 2 minutes, both without a code.
 - Suspect, not proven: the media remote service added for PC mode over Bluetooth.
-- To compare if it comes back: `remote.py k` turns that service off (or on again) and restarts the knob. The choice is remembered. It is **on** now.
+- To compare if it comes back: `remote.py pcservice:off` turns that service off (`pcservice:on`, on again) and restarts the knob. The choice is remembered. It is **on** now.
 - The log shows `[ble] paired`, `data channel subscribed`, the type and length of each packet (never its contents) and `[ble] ... left, reason=`.
 - The status line in the log now has `bt=` (NO, PHONE, PC or PHONE+PC).
 
@@ -131,7 +131,7 @@ The tests are built with `python -m platformio run` in their folder, with `PLATF
 ## Traps
 
 - **Boot mark:** the program that starts is chosen by `otadata`, at 0xF000 in [our table](firmware/partitions_16mb.csv). PlatformIO writes it at 0xE000 by default, over the last page of `nvs`; `board_upload.arduino.boot_app0` in `platformio.ini` corrects it. Every upload now makes the Pip-Boy start. `slot-app0.ps1` does the same without uploading.
-- **`remote.py t` on the AI tab opens the microphone** and sends what it hears to Google. Look at a screenshot before sending keys: the user may have moved the knob. In SETTINGS, `+` and `-` change the brightness.
+- **Look at a screenshot before sending keys with `remote.py`:** the user may have moved the knob, or a question may be open and take the taps. In SETTINGS, `+` and `-` change the brightness.
 - **After changing the knob's Bluetooth services, new ones go last** (`add_app()` in [chronos_link.cpp](firmware/src/phone/chronos_link.cpp)), so that what the phone and Windows remember stays valid.
 - **The app compiles against all of Android, internal parts included.** Before using something new, check that it is in the [public API](https://developer.android.com/reference).
 - **Bluetooth events on Android need `RECEIVER_EXPORTED`:** they do not come from the system itself.
@@ -177,7 +177,7 @@ export JAVA_HOME="$USERPROFILE/.pipboy-build/android/jdk/jdk-21.0.13.1+2" PIPBOY
 cd android && ./gradlew test apk
 ```
 
-`remote.py f` lists every file on the SD card. `D<folder>` plus a newline deletes a folder of its root, except `/pipboy`.
+`remote.py f` lists every file on the SD card. The line `@D<folder>` deletes a folder of its root, except `/pipboy`.
 
 Read the log without resetting the board. A healthy line looks like `display=OK touch=OK ... fps=62 heap int=47000`:
 

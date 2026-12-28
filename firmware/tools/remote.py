@@ -1,9 +1,11 @@
 # Drives the knob from the PC over the serial port: gestures, knob, screenshots and FPS (see src/debug_remote.cpp).
 # Usage (with PlatformIO's Python, which includes pyserial):
 #   python firmware\tools\remote.py <steps...>
-# Each step is a string of keys (l r u d h t b c i j m e k g y z x a v f + - n q), "shot:PATH.png" to save a screenshot, "tap:X,Y", "go:TAB,SUBTAB"
+# Each step is a string of keys (l r u d h t b c i j m e g y x a f + - n q), "shot:PATH.png" to save a screenshot, "tap:X,Y", "go:TAB,SUBTAB"
 # (0 STAT, 1 HEALTH, 2 WEATHER, 3 ALERTS, 4 MAP, 5 RADIO, 6 AI), "app:TYPE|TAG=TEXT|TAG=TEXT" (a message of the Android app), "wait:SECONDS" or
-# "fps:SECONDS" to keep turning the knob and show the FPS the board reports.
+# "fps:SECONDS" to keep turning the knob and show the FPS the board reports. What lasts or records needs its whole name:
+# "pcservice:on", "pcservice:off" (the media remote for PCs; restarts the knob), "erase" (holds the button of the RESET page)
+# and "mictest" (records 3 seconds and plays them). No step can start an AI conversation: that takes a finger.
 import re
 import struct
 import sys
@@ -14,6 +16,15 @@ import serial
 import serial.tools.list_ports
 
 sys.stdout.reconfigure(line_buffering=True, encoding="utf-8")
+
+
+KEYS = "lrudhtbcijmegyxaf+-nq"
+NAMED = {"pcservice:on": b"pcservice on", "pcservice:off": b"pcservice off", "erase": b"erase", "mictest": b"mictest"}
+WITH_VALUE = ("shot:", "fps:", "tap:", "go:", "app:", "wait:")
+
+
+def send(s, command):
+    s.write(b"@" + command + b"\n")  # the knob ignores anything else
 
 
 def open_port():
@@ -55,7 +66,7 @@ def shot(s, path):
     asked = 0.0
     while time.time() < end:
         if time.time() - asked > 4:  # if the board was booting, the previous request was lost
-            s.write(b"p")
+            send(s, b"p")
             asked = time.time()
         m = re.match(rb"SNAP (\d+) (\d+)\n", s.readline())
         if m:
@@ -77,7 +88,7 @@ def app_message(s, kind, fields):
     body = b"".join(bytes([tag]) + len(v).to_bytes(2, "little") + v for tag, v in fields)
     for at in range(0, max(1, len(body)), 90):
         piece = bytes([kind | (0x80 if at + 90 < len(body) else 0)]) + body[at:at + 90]
-        s.write(b"A" + b"".join(bytes([48 + (b >> 4), 48 + (b & 15)]) for b in piece) + b"\n")
+        send(s, b"A" + b"".join(bytes([48 + (b >> 4), 48 + (b & 15)]) for b in piece))
         end = time.time() + 3
         while time.time() < end:
             line = s.readline()
@@ -95,7 +106,7 @@ def fps(s, secs):
     s.timeout = 0.03
     buf = b""
     while time.time() < end:
-        s.write(b"+" if (i // 9) % 2 == 0 else b"-")  # there and back through the list
+        send(s, b"+" if (i // 9) % 2 == 0 else b"-")  # there and back through the list
         i += 1
         buf += s.read(4096)
     s.timeout = 0.5
@@ -105,17 +116,23 @@ def fps(s, secs):
 
 
 if __name__ == "__main__":
+    for step in sys.argv[1:]:  # all of them before sending any
+        if step not in NAMED and not step.startswith(WITH_VALUE) and step.strip(KEYS):
+            sys.exit("unknown step: " + step)
     port = open_port()
     for step in sys.argv[1:]:
-        if step.startswith("shot:"):
+        if step in NAMED:
+            send(port, NAMED[step])
+            time.sleep(0.25)
+        elif step.startswith("shot:"):
             shot(port, step[5:])
         elif step.startswith("fps:"):
             fps(port, float(step[4:]))
         elif step.startswith("tap:"):  # tap:X,Y
-            port.write(b"T" + step[4:].encode() + b"\n")
+            send(port, b"T" + step[4:].encode())
             time.sleep(0.25)
         elif step.startswith("go:"):
-            port.write(b"G" + step[3:].encode() + b"\n")
+            send(port, b"G" + step[3:].encode())
             time.sleep(0.4)
         elif step.startswith("app:"):  # "|" separates the fields: the texts may have commas
             kind, *fields = step[4:].split("|")
@@ -124,5 +141,5 @@ if __name__ == "__main__":
             time.sleep(float(step[5:]))
         else:
             for key in step:
-                port.write(key.encode())
+                send(port, key.encode())
                 time.sleep(0.12)

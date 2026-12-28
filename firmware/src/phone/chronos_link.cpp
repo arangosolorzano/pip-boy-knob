@@ -643,10 +643,10 @@ void chronos_volume(int steps) { g_volume += steps; }
 bool ble_pc_connected() { return g_guard.pc_connected(); }
 void ble_pc_key(PcKey key) { g_pc_key = key; }
 void ble_pc_volume(int steps) { g_pc_volume += steps; }
-void ble_pc_toggle_service() {
+void ble_pc_set_service(bool on) {
     Preferences prefs;
     prefs.begin("phone", false);
-    prefs.putBool("nohid", !prefs.getBool("nohid", false));
+    prefs.putBool("nohid", !on);
     prefs.end();
     ESP.restart();
 }

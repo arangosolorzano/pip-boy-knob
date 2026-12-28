@@ -66,7 +66,7 @@ class GoogleSteps(unittest.TestCase):
 
         port, text = Port(), "x" * 700
         self.assertTrue(g.knob_tools()[1](port, "steps", text))
-        self.assertEqual(b"".join(port.sent), b"Wsteps 700\n" + text.encode())
+        self.assertEqual(b"".join(port.sent), b"@Wsteps 700\n" + text.encode())
         self.assertLessEqual(max(map(len, port.sent)), 128)  # the knob holds 256 bytes at a time
 
     def test_waits_for_the_steps_of_the_knob(self):

@@ -4,6 +4,7 @@
 #include <lvgl.h>
 
 #include "ai_panes.h"
+#include "debug_remote.h"
 #include "hal/haptics.h"
 #include "net/ai_setup_page.h"
 #include "net/ai_talk.h"
@@ -172,6 +173,8 @@ void on_title_tap() {
     haptics_tick();
     if (!ai_talk_has_key()) {
         open_setup();
+    } else if (resting() && debug_remote_acting()) {
+        Serial.println("[remote] microphone not opened: only a finger can");
     } else {
         if (resting()) g_chosen = AiPart::None;
         ai_talk_tap();
