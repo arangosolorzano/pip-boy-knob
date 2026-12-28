@@ -28,7 +28,7 @@ All images are real screenshots taken from the device over USB.
 | Tab | What it does |
 |---|---|
 | **STAT** | Status of every part of the board, with microphone and sound tests; load, memory, temperature and network of your PC |
-| **HEALTH** | Water, coffee and beer counters, and your steps from [Google Health](#build), with a chart of the last 7 days |
+| **HEALTH** | Water, coffee and beer counters, and optionally your steps from [Google Health](docs/steps.md), with a chart of the last 7 days |
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
@@ -115,29 +115,7 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. See [Privacy](#privacy) for what happens with the key and with what you say.
 
-**7. Show your steps (optional).** The knob asks Google Health for them over Wi-Fi, every 15 minutes and without the phone nearby. It takes a while to set up, because each owner needs a Google Cloud project of their own. It is free.
-
-On the phone:
-
-1. Install Google Health and sign in with your personal Google account.
-2. If another app counts your steps, such as Samsung Health, let it write Steps to Health Connect. Then connect Health Connect in Google Health, under Connections › Partner apps.
-3. Check that Google Health shows today's steps.
-
-In [Google Cloud](https://console.cloud.google.com/), with the same account:
-
-1. Create a project and enable the [Google Health API](https://console.cloud.google.com/apis/library/health.googleapis.com).
-2. In [Branding](https://console.cloud.google.com/auth/branding), fill in the app's name and your email, with External as the audience. Add a home page and a privacy policy address, such as those of your copy of this project.
-3. In [Data Access](https://console.cloud.google.com/auth/scopes), add the scope that ends in `activity_and_fitness.readonly`.
-4. In [Audience](https://console.cloud.google.com/auth/audience), publish the app. If you leave it in testing, add yourself as a test user and sign in again every 7 days.
-5. In [Clients](https://console.cloud.google.com/auth/clients), create one of type Web application with the redirect address `http://localhost:8765/`, and download its JSON file. Keep that file private.
-
-On the PC, with the knob on Wi-Fi and connected by USB, outside PC mode:
-
-1. Run `python -m pip install pyserial` once.
-2. Open `pc/Google steps.bat` and sign in. Google warns that the app is not verified: it is the one you have just created.
-3. Wait for "Done". The PC is not needed any more, and you can delete the JSON file.
-
-If STEPS says SIGN IN, Google no longer accepts the permission: open the same program again.
+**7. Show your steps (optional).** Everything else works without this. The knob can ask Google Health for them over Wi-Fi, without the phone nearby. For now you need a Google account and a free Google Cloud project of your own, which takes a while: follow [the guide](docs/steps.md).
 
 ### Tests
 

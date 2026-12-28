@@ -83,7 +83,7 @@ Gemini works; the other providers are planned. The user talks to the knob and he
 | Wi-Fi and clock | Done, with network list and on-screen keyboard |
 | Factory reset from SETTINGS | Done |
 | Phone link through Chronos | Working |
-| HEALTH, WEATHER, ALERTS | Done; steps not yet tried on the knob with a real account |
+| HEALTH, WEATHER, ALERTS | Done; steps need a Google account, an easier way is planned |
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |
 | AI by voice | Gemini works; other providers planned |
