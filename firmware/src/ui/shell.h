@@ -36,6 +36,9 @@ lv_obj_t* shell_subtab_content(int tab_index, int subtab);       // central area
 // Free page (no rows): everything is placed by hand in a 246 x 188 area. tap gets the tapped object; if knob is not
 // nullptr, the knob calls it instead of moving a selection.
 lv_obj_t* shell_add_page(int tab_index, Txt name, void (*knob)(int steps) = nullptr, void (*tap)(lv_obj_t* obj) = nullptr);
+// Turns the name of a page into its button: tap is called instead of changing what the knob does.
+void shell_set_title_tap_cb(int tab_index, int subtab, void (*tap)());
+void shell_set_title(int tab_index, int subtab, const char* text, bool active);  // active: amber, like a selection
 void shell_add_row(lv_obj_t* content, const char* name, const char* value);  // list row; value may be ""
 void shell_clear_rows(int tab_index, int subtab);                 // empties a list to fill it again
 void shell_set_row_tap_cb(int tab_index, int subtab, void (*cb)(int row));  // on tapping a row of that list

@@ -31,7 +31,7 @@ CRT scanlines are applied while sending each block to the panel, so they need no
 | Input | Action |
 |---|---|
 | Turn the knob | Move the selection, change the subtab or adjust a value |
-| Tap the top arc | Switch the knob between list and subtab |
+| Tap the top arc | Switch the knob between list and subtab; in AI, start or stop talking |
 | Swipe left or right | Change tab |
 | Swipe up from the bottom | Settings panel |
 | Long press | Back |
@@ -47,11 +47,12 @@ It uses the Chronos app and the ChronosESP32 library.
 
 ## AI by voice
 
-Gemini is written, with its first real conversation still to be tested; the other providers are planned. The user talks to the knob and hears the answer, which also shows on the screen. **The knob talks to the AI by itself.** The PC or the phone is only used once, to sign in or enter a key.
+Gemini works; the other providers are planned. The user talks to the knob and hears the answer, which also shows on the screen. **The knob talks to the AI by itself.** The PC or the phone is only used once, to sign in or enter a key.
 
 - **Encrypted connections work** with the mbedTLS memory moved to PSRAM (`mbedtls_platform_set_calloc_free`). Measured on 2026-12-27 against Google, OpenAI, OpenRouter and Anthropic: 1.4 to 2 s to connect, 0.2 s for the next request on the same connection (Google), and 2.5 KB of internal memory while it is open. Not measured yet with the radio playing or while sending audio.
 - **Away from home** the phone's hotspot is one more saved Wi-Fi network.
-- **A conversation** is one WebSocket to [Gemini Live](https://ai.google.dev/gemini-api/docs/live-api) (`gemini-live-1`): 16 kHz audio goes up, the service decides when the user has finished, and a 24 kHz voice comes back with the text of both sides. The microphone is off while the answer plays, so the knob does not hear itself. It ends with a tap, on leaving the tab or after 25 s without a word.
+- **A conversation** is one WebSocket to [Gemini Live](https://ai.google.dev/gemini-api/docs/live-api) (`gemini-live-1`): 16 kHz audio goes up, the service decides when the user has finished, and a 24 kHz voice comes back with the text of both sides. The microphone is off while the answer plays, so the knob does not hear itself. Wi-Fi has priority over Bluetooth until it ends: with a tap, on leaving the tab or after 25 s without a word.
+- **The tab:** the title is the button to talk and shows the state. The page holds the question and the answer. A tap on either gives the knob to that text, which gets an amber edge, and another tap gives the knob back to the volume. With no conversation the knob scrolls the answer.
 - **Setup:** SET UP in the AI tab, or STAT › SYSTEM › AI once there is a key, shows a QR, an address and a six-digit code. The knob serves a small page only while that screen is open, and five wrong codes close it. The page is plain HTTP, so the key relies on the Wi-Fi's own encryption: use a network you trust. Keys are kept in the knob unencrypted, never in Git or the log, and RESET erases them.
 - Each owner chooses a provider:
 
@@ -76,7 +77,7 @@ Gemini is written, with its first real conversation still to be tested; the othe
 | HEALTH, WEATHER, ALERTS | Done; steps pending |
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |
-| AI by voice | Gemini written, being tested; other providers planned |
+| AI by voice | Gemini works; other providers planned |
 | PC statistics screen | Working: load, memory, GPU temperature, network. CPU temperature and graphs planned |
 | Internet radio | Working: MP3 over plain HTTP, three stations in `lib/core/stations.h` |
 | Music from the SD card | Planned |

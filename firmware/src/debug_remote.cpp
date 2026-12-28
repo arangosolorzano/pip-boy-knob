@@ -9,6 +9,7 @@
 #include "hal/audio.h"
 #include "hal/leds.h"
 #include "hal/storage.h"
+#include "net/ai_talk.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
 #include "ui/keyboard_view.h"
@@ -99,6 +100,7 @@ void poll_cb(lv_timer_t*) {
             case '+': shell_on_knob(1); break;
             case '-': shell_on_knob(-1); break;
             case 'n': shell_toast("NOTICE", "Test message: áéíóú ñ ¿? ¡!", 3000); break;
+            case 'q': ai_talk_sample(); break;
             case 'p': send_snapshot(); break;
             case 'f': storage_log_files(); break;
             case 'T': tap_point(); break;

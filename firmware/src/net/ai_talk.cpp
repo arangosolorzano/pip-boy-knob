@@ -48,6 +48,7 @@ std::atomic<bool> g_wanted{false};
 std::atomic<AiState> g_state{AiState::Off};
 std::atomic<AiError> g_error{AiError::None};
 std::atomic<uint32_t> g_received{0}, g_played{0};  // bytes of the current answer
+std::atomic<uint32_t> g_exchange{0};
 std::mutex g_mutex;  // protects the three below
 std::string g_key, g_heard, g_said;
 
@@ -240,6 +241,7 @@ private:
         std::lock_guard<std::mutex> lock(g_mutex);
         g_heard.clear();
         g_said.clear();
+        ++g_exchange;
     }
 
     AiError talk() {
@@ -361,6 +363,9 @@ void ai_task(void*) {
 }  // namespace
 
 void ai_talk_begin() {
+    // Over 4 KB they go to PSRAM; growing little by little they would live in internal memory.
+    g_heard.reserve(kMaxText + 1000);
+    g_said.reserve(kMaxText + 1000);
     Preferences p;
     if (p.begin("ai", true)) {
         g_key = p.getString("gemini", "").c_str();
@@ -384,8 +389,17 @@ AiError ai_talk_error() { return g_error; }
 
 void ai_talk_text(std::string& heard, std::string& said) {
     std::lock_guard<std::mutex> lock(g_mutex);
-    heard = clean_text(g_heard, 300);
-    said = clean_text(g_said, 2000);
+    heard = clean_text(g_heard, 1000);
+    said = clean_text(g_said, kMaxText);
+}
+uint32_t ai_talk_exchange() { return g_exchange; }
+void ai_talk_sample() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_heard = "Question:";
+    g_said = "Answer:";
+    for (int i = 1; i <= 25; ++i) g_heard += " word " + std::to_string(i);
+    for (int i = 1; i <= 60; ++i) g_said += " This is sentence " + std::to_string(i) + ".";
+    ++g_exchange;
 }
 int ai_talk_progress() {
     const uint32_t all = g_received;

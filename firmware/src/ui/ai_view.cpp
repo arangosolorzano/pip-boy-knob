@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
+#include "ai_panes.h"
 #include "hal/haptics.h"
 #include "net/ai_setup_page.h"
 #include "net/ai_talk.h"
@@ -13,11 +14,18 @@
 
 namespace {
 
-constexpr int kBoxY = 76, kBoxH = 76;
+constexpr int kWidth = 246, kHeight = 188;  // of a free page
+constexpr uint32_t kVolumeMs = 1500;
 
-lv_obj_t *g_page, *g_status, *g_heard, *g_box, *g_said, *g_hint, *g_setup_key;
+struct Pane {
+    lv_obj_t *box, *text;
+};
+lv_obj_t* g_page;
+Pane g_question, g_answer;
+AiPart g_reading = AiPart::None;  // the text the knob scrolls
+constexpr int kSubtab = 0;
 lv_obj_t *g_setup, *g_setup_title, *g_setup_hint, *g_qr, *g_url, *g_code, *g_back;
-uint32_t g_turned_ms = 0;
+uint32_t g_volume_ms = 0;  // until when the title shows the volume
 
 lv_obj_t* make_text(lv_obj_t* parent, const lv_font_t* font, int y, int w, int h, bool dim) {
     lv_obj_t* l = lv_label_create(parent);
@@ -98,51 +106,117 @@ void poll_setup() {
 
 // --- Tab ---
 
+int line_height() { return lv_font_get_line_height(&font_mono_16); }
+bool fits(const Pane& p) { return lv_obj_get_height(p.text) <= lv_obj_get_height(p.box); }
+
+void scroll(const Pane& p, int y) {
+    if (y != lv_obj_get_scroll_y(p.box)) lv_obj_scroll_to_y(p.box, y, LV_ANIM_OFF);
+}
+
+void refresh_title(AiState state) {
+    char text[32];
+    if (!ai_talk_has_key()) {
+        snprintf(text, sizeof(text), "%s", tr(Txt::SetUp));
+    } else if (static_cast<int32_t>(g_volume_ms - millis()) > 0) {
+        snprintf(text, sizeof(text), "VOL %d", radio_volume());
+    } else {
+        snprintf(text, sizeof(text), "%s", tr(state == AiState::Connecting  ? Txt::AiConnecting
+                                              : state == AiState::Listening ? Txt::AiListening
+                                              : state == AiState::Speaking  ? Txt::AiSpeaking
+                                                                            : Txt::TapTalk));
+    }
+    shell_set_title(TAB_AI, kSubtab, text, state == AiState::Listening);
+}
+
 void refresh() {
     const AiState state = ai_talk_state();
-    const bool off = state == AiState::Off, has_key = ai_talk_has_key();
-    const Txt what = state == AiState::Connecting  ? Txt::AiConnecting
-                     : state == AiState::Listening ? Txt::AiListening
-                     : state == AiState::Speaking  ? Txt::AiSpeaking
-                                                   : Txt::TapTalk;
-    set_text(g_status, off && !has_key ? "" : tr(what));
-    lv_obj_set_state(g_status, LV_STATE_CHECKED, state == AiState::Listening);
+    const bool off = state == AiState::Off;
+    refresh_title(state);
+    static uint32_t exchange = 0;
+    if (exchange != ai_talk_exchange()) {
+        exchange = ai_talk_exchange();
+        g_reading = AiPart::None;
+        scroll(g_question, 0);
+        scroll(g_answer, 0);
+    }
     std::string heard, said;
     ai_talk_text(heard, said);
-    const char* problem = off ? (has_key ? error_text(ai_talk_error()) : tr(Txt::AiNoKey)) : "";
-    set_text(g_heard, problem[0] ? problem : heard);
-    set_text(g_said, said);
-    char volume[16];
-    snprintf(volume, sizeof(volume), "VOL %d", radio_volume());
-    set_text(g_hint, volume);
-    set_text(lv_obj_get_child(g_setup_key, 0), tr(Txt::SetUp));
-    lv_obj_set_hidden(g_setup_key, !off || has_key);
-    lv_obj_set_hidden(g_hint, off);
-    if (state == AiState::Speaking) {  // the text follows the voice
-        const int extra = lv_obj_get_height(g_said) - kBoxH;
-        if (extra > 0) lv_obj_scroll_to_y(g_box, extra * ai_talk_progress() / 100, LV_ANIM_OFF);
+    const char* problem = !off ? "" : ai_talk_has_key() ? error_text(ai_talk_error()) : tr(Txt::AiNoKey);
+    set_text(g_question.text, problem[0] ? problem : heard);
+    set_text(g_answer.text, said);
+    lv_obj_update_layout(g_page);
+
+    const int question = lv_label_get_text(g_question.text)[0] ? lv_obj_get_height(g_question.text) : 0;
+    const AiPanes panes = ai_panes(kHeight, line_height(), question, g_reading == AiPart::Question);
+    lv_obj_set_hidden(g_question.box, question == 0);
+    lv_obj_set_hidden(g_answer.box, said.empty());
+    lv_obj_set_height(g_question.box, panes.question);
+    lv_obj_set_height(g_answer.box, panes.answer);
+    lv_obj_set_y(g_answer.box, panes.answer_y);
+    lv_obj_set_state(g_question.box, LV_STATE_CHECKED, g_reading == AiPart::Question);
+    lv_obj_set_state(g_answer.box, LV_STATE_CHECKED, g_reading == AiPart::Answer);
+    if (state == AiState::Speaking && g_reading != AiPart::Answer) {  // the text follows the voice
+        scroll(g_answer, ai_follow(ai_talk_progress(), lv_obj_get_height(g_answer.text), panes.answer));
+    }
+}
+
+void on_title_tap() {
+    haptics_tick();
+    if (!ai_talk_has_key()) {
+        open_setup();
+    } else if (ai_talk_state() == AiState::Off) {
+        g_reading = AiPart::None;
+        ai_talk_start();
+    } else {
+        ai_talk_stop();
     }
 }
 
 void on_tap(lv_obj_t* obj) {
+    const AiPart part = obj == g_question.box ? AiPart::Question : obj == g_answer.box ? AiPart::Answer : AiPart::None;
+    if (part == AiPart::None) return;
+    const AiPart next = ai_tap(g_reading, part, fits(part == AiPart::Question ? g_question : g_answer));
+    if (next == g_reading) return;
     haptics_tick();
-    if (obj == g_setup_key || !ai_talk_has_key()) {
-        open_setup();
-        return;
-    }
-    if (ai_talk_state() == AiState::Off) ai_talk_start();
-    else ai_talk_stop();
+    g_reading = next;
+    if (next != AiPart::Question) scroll(g_question, 0);  // closed, it shows its first lines
+    refresh();
 }
 
-// During a conversation, the volume; afterwards, the text of the last answer.
+// The knob scrolls the chosen text. With none chosen it is the volume, or the answer once the conversation is over.
 void on_knob(int steps) {
-    if (ai_talk_state() != AiState::Off) {
-        radio_set_volume(radio_volume() + steps);
-        refresh();
-        return;
+    if (g_reading == AiPart::None && ai_talk_state() == AiState::Off) {
+        g_reading = ai_tap(g_reading, AiPart::Answer, fits(g_answer));
     }
-    const int extra = lv_obj_get_height(g_said) - kBoxH;
-    if (extra > 0) lv_obj_scroll_to_y(g_box, LV_CLAMP(0, lv_obj_get_scroll_y(g_box) + steps * 20, extra), LV_ANIM_OFF);
+    if (g_reading == AiPart::None) {
+        radio_set_volume(radio_volume() + steps);
+        g_volume_ms = millis() + kVolumeMs;
+    } else {
+        const Pane& p = g_reading == AiPart::Question ? g_question : g_answer;
+        scroll(p, ai_scroll(lv_obj_get_scroll_y(p.box), steps, line_height(), lv_obj_get_height(p.text),
+                            lv_obj_get_height(p.box)));
+    }
+    refresh();
+}
+
+Pane make_pane(bool dim) {
+    Pane p;
+    p.box = lv_obj_create(g_page);
+    lv_obj_set_width(p.box, kWidth);
+    lv_obj_set_pos(p.box, 0, 0);
+    lv_obj_set_clickable(p.box, true);
+    lv_obj_set_scroll_dir(p.box, LV_DIR_VER);
+    lv_obj_add_style(p.box, &theme_styles().frame, 0);
+    lv_obj_add_style(p.box, &theme_styles().reading, LV_STATE_CHECKED);
+    lv_obj_set_style_border_side(p.box, LV_BORDER_SIDE_LEFT, 0);
+    lv_obj_set_style_pad_left(p.box, 6, 0);
+    lv_obj_add_style(p.box, &theme_styles().scrollbar, LV_PART_SCROLLBAR);
+    p.text = lv_label_create(p.box);
+    lv_obj_set_style_text_font(p.text, &font_mono_16, 0);
+    if (dim) lv_obj_add_style(p.text, &theme_styles().dim, 0);
+    lv_obj_set_width(p.text, kWidth - 14);  // border, margin and scroll bar
+    lv_label_set_text(p.text, "");
+    return p;
 }
 
 void on_timer(lv_timer_t*) {
@@ -159,29 +233,9 @@ bool ai_view_setup_open() { return shell_modal() && shell_modal() == g_setup; }
 
 void ai_view_begin() {
     g_page = shell_add_page(TAB_AI, Txt::Voice, on_knob, on_tap);
-    lv_obj_set_clickable(g_page, true);
-    g_status = make_text(g_page, &font_mono_20, 0, 246, 26, false);
-    lv_obj_add_style(g_status, &theme_styles().row_selected, LV_STATE_CHECKED);
-    g_heard = make_text(g_page, &font_mono_16, 26, 246, 48, true);
-    g_box = lv_obj_create(g_page);
-    lv_obj_set_size(g_box, 246, kBoxH);
-    lv_obj_set_pos(g_box, 0, kBoxY);
-    lv_obj_set_clickable(g_box, false);
-    lv_obj_set_scroll_dir(g_box, LV_DIR_VER);
-    lv_obj_add_style(g_box, &theme_styles().scrollbar, LV_PART_SCROLLBAR);
-    g_said = make_text(g_box, &font_mono_16, 0, 236, 0, false);
-    g_hint = make_text(g_page, &font_mono_16, 164, 200, 20, true);
-    g_setup_key = lv_obj_create(g_page);
-    lv_obj_set_size(g_setup_key, 150, 32);
-    lv_obj_align(g_setup_key, LV_ALIGN_TOP_MID, 0, 156);
-    lv_obj_set_scrollable(g_setup_key, false);
-    lv_obj_set_clickable(g_setup_key, true);
-    lv_obj_add_style(g_setup_key, &theme_styles().box, 0);
-    lv_obj_set_style_pad_all(g_setup_key, 0, 0);
-    lv_obj_t* l = lv_label_create(g_setup_key);
-    lv_obj_set_style_text_font(l, &font_mono_16, 0);
-    lv_label_set_text(l, "");
-    lv_obj_center(l);
+    shell_set_title_tap_cb(TAB_AI, kSubtab, on_title_tap);
+    g_question = make_pane(true);
+    g_answer = make_pane(false);
 
     g_setup = shell_add_modal();
     g_setup_title = make_text(g_setup, &font_mono_20, 18, 180, 26, false);

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include <string>
 #include <vector>
 
 #include "crt.h"
@@ -34,6 +35,9 @@ struct Page {
     void (*knob)(int) = nullptr;
     void (*tap)(lv_obj_t*) = nullptr;
     void (*row_tap)(int) = nullptr;
+    std::string title;  // instead of the name, if not empty
+    bool title_active = false;
+    void (*title_tap)() = nullptr;
 };
 
 ShellNav g_nav(TAB_COUNT);
@@ -108,15 +112,15 @@ void refresh_header() {
              tr(kTabNames[(t + 1) % TAB_COUNT]));
     lv_arclabel_set_text(g_tabs_label, buf);
 
-    const bool sub_mode = g_nav.mode() == KnobMode::SubTab;
+    const bool lit = g_nav.mode() == KnobMode::SubTab || page().title_active;
     const int s = g_nav.subtab();
     // Arrows that do not apply are painted in the background colour: that keeps the name centred.
     const lv_color_t left = s > 0 ? c.mid : c.bg;
     const lv_color_t right = s < g_nav.subtab_count() - 1 ? c.mid : c.bg;
-    snprintf(buf, sizeof(buf), "#%06X < ##%06X %s##%06X  >#", hex(left), hex(sub_mode ? c.accent : c.primary),
-             tr(page().name), hex(right));
+    snprintf(buf, sizeof(buf), "#%06X < ##%06X %s##%06X  >#", hex(left), hex(lit ? c.accent : c.primary),
+             page().title.empty() ? tr(page().name) : page().title.c_str(), hex(right));
     lv_label_set_text(g_sub_label, buf);
-    lv_obj_set_state(g_arc, LV_STATE_CHECKED, sub_mode);
+    lv_obj_set_state(g_arc, LV_STATE_CHECKED, lit);
 }
 
 void show_page() {
@@ -568,6 +572,19 @@ void shell_set_row_tap_cb(int tab, int s, void (*cb)(int)) {
     if (shell_subtab_content(tab, s)) g_pages[tab][s].row_tap = cb;
 }
 
+void shell_set_title_tap_cb(int tab, int s, void (*tap)()) {
+    if (shell_subtab_content(tab, s)) g_pages[tab][s].title_tap = tap;
+}
+
+void shell_set_title(int tab, int s, const char* text, bool active) {
+    if (!shell_subtab_content(tab, s)) return;
+    Page& p = g_pages[tab][s];
+    if (p.title == text && p.title_active == active) return;
+    p.title = text;
+    p.title_active = active;
+    if (&p == &page()) refresh_header();
+}
+
 void shell_set_sys_tap_cb(void (*cb)(SysRow)) { g_sys_tap_cb = cb; }
 void shell_set_reset_tap_cb(void (*cb)()) { g_reset_tap_cb = cb; }
 void shell_set_status_tap_cb(void (*cb)()) { g_status_tap_cb = cb; }
@@ -583,6 +600,10 @@ void shell_on_gesture(Gesture g, int x0, int y0) {
     }
     if (g == Gesture::Tap && y0 >= kStatusTapY && !g_nav.panel_open()) {
         if (g_status_tap_cb) g_status_tap_cb();
+        return;
+    }
+    if (g == Gesture::Tap && y0 < ShellNav::kTopArcY && !g_nav.panel_open() && page().title_tap) {
+        page().title_tap();
         return;
     }
     const bool on_control = hit && lv_obj_check_type(hit, &lv_slider_class);

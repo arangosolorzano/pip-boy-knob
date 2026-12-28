@@ -19,7 +19,7 @@ ThemeColors make_colors(Theme t) {
 void init_styles() {
     ThemeStyles& s = g_styles;
     lv_style_t* all[] = {&s.screen, &s.dim, &s.frame, &s.row, &s.row_selected, &s.arc, &s.arc_active, &s.scrollbar,
-                         &s.slider_main, &s.slider_indicator, &s.slider_knob, &s.box, &s.sweep};
+                         &s.slider_main, &s.slider_indicator, &s.slider_knob, &s.box, &s.sweep, &s.reading};
     for (lv_style_t* st : all) lv_style_init(st);
 
     lv_style_set_bg_opa(&s.screen, LV_OPA_COVER);
@@ -77,6 +77,7 @@ void theme_apply(Theme t) {
     lv_style_set_bg_color(&s.box, c.bg);
     lv_style_set_border_color(&s.box, c.primary);
     lv_style_set_bg_color(&s.sweep, c.primary);
+    lv_style_set_border_color(&s.reading, c.accent);
     lv_obj_report_style_change(nullptr);
 }
 

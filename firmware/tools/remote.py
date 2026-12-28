@@ -1,7 +1,7 @@
 # Drives the knob from the PC over the serial port: gestures, knob, screenshots and FPS (see src/debug_remote.cpp).
 # Usage (with PlatformIO's Python, which includes pyserial):
 #   python firmware\tools\remote.py <steps...>
-# Each step is a string of keys (l r u d h t b c i j m e k g y z x a v f + - n), "shot:PATH.png" to save a screenshot, "tap:X,Y", "wait:SECONDS" or
+# Each step is a string of keys (l r u d h t b c i j m e k g y z x a v f + - n q), "shot:PATH.png" to save a screenshot, "tap:X,Y", "wait:SECONDS" or
 # "fps:SECONDS" to keep turning the knob and show the FPS the board reports.
 import re
 import struct

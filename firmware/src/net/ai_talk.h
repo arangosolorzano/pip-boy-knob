@@ -13,6 +13,8 @@ void ai_talk_stop();  // it also stops by itself after a while without a word
 AiState ai_talk_state();
 AiError ai_talk_error();  // why the last conversation ended; None if it ended normally
 void ai_talk_text(std::string& heard, std::string& said);  // of the current exchange, ready for our fonts
+uint32_t ai_talk_exchange();  // changes when a new exchange replaces the texts
+void ai_talk_sample();        // puts a long made-up exchange on screen, to test it without talking
 int ai_talk_progress();  // how much of the answer has been played, in %
 
 // The key lives in NVS, unencrypted, like the Wi-Fi passwords. Not from a task with its stack in PSRAM.

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <vector>
 
+#include "ai_panes.h"
 #include "ai_setup.h"
 #include "base64_text.h"
 #include "gemini_live.h"
@@ -194,6 +195,44 @@ void test_setup_code_has_six_digits_and_few_tries() {
     TEST_ASSERT_FALSE(code.check("000042"));
 }
 
+void test_panes_give_the_answer_all_the_free_space() {
+    AiPanes p = ai_panes(188, 20, 0, false);  // nothing asked yet
+    TEST_ASSERT_EQUAL_INT(0, p.question);
+    TEST_ASSERT_EQUAL_INT(0, p.answer_y);
+    TEST_ASSERT_EQUAL_INT(188, p.answer);
+    p = ai_panes(188, 20, 20, false);  // one line
+    TEST_ASSERT_EQUAL_INT(20, p.question);
+    TEST_ASSERT_EQUAL_INT(188, p.answer_y + p.answer);
+    TEST_ASSERT_GREATER_THAN_INT(p.question, p.answer_y);
+}
+void test_panes_open_a_long_question_only_while_reading_it() {
+    TEST_ASSERT_EQUAL_INT(40, ai_panes(188, 20, 240, false).question);
+    TEST_ASSERT_EQUAL_INT(100, ai_panes(188, 20, 240, true).question);
+    TEST_ASSERT_EQUAL_INT(60, ai_panes(188, 20, 60, true).question);
+}
+void test_tap_takes_the_knob_and_gives_it_back() {
+    TEST_ASSERT_TRUE(ai_tap(AiPart::None, AiPart::Answer, false) == AiPart::Answer);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Question, false) == AiPart::Question);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Answer, false) == AiPart::None);
+}
+void test_tap_on_a_text_that_fits_leaves_the_knob_alone() {
+    TEST_ASSERT_TRUE(ai_tap(AiPart::None, AiPart::Answer, true) == AiPart::None);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Answer, AiPart::Question, true) == AiPart::Answer);
+    TEST_ASSERT_TRUE(ai_tap(AiPart::Question, AiPart::Question, true) == AiPart::None);  // it opened and now fits
+}
+void test_scroll_stays_inside_the_text() {
+    TEST_ASSERT_EQUAL_INT(40, ai_scroll(0, 2, 20, 300, 100));
+    TEST_ASSERT_EQUAL_INT(200, ai_scroll(190, 3, 20, 300, 100));
+    TEST_ASSERT_EQUAL_INT(0, ai_scroll(10, -1, 20, 300, 100));
+    TEST_ASSERT_EQUAL_INT(0, ai_scroll(0, 1, 20, 80, 100));
+}
+void test_follow_ends_at_the_last_line() {
+    TEST_ASSERT_EQUAL_INT(0, ai_follow(0, 300, 100));
+    TEST_ASSERT_EQUAL_INT(100, ai_follow(50, 300, 100));
+    TEST_ASSERT_EQUAL_INT(200, ai_follow(100, 300, 100));
+    TEST_ASSERT_EQUAL_INT(0, ai_follow(100, 80, 100));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_base64_encodes_every_ending);
@@ -215,5 +254,11 @@ int main() {
     RUN_TEST(test_form_field_is_decoded);
     RUN_TEST(test_ai_key_is_trimmed_and_checked);
     RUN_TEST(test_setup_code_has_six_digits_and_few_tries);
+    RUN_TEST(test_panes_give_the_answer_all_the_free_space);
+    RUN_TEST(test_panes_open_a_long_question_only_while_reading_it);
+    RUN_TEST(test_tap_takes_the_knob_and_gives_it_back);
+    RUN_TEST(test_tap_on_a_text_that_fits_leaves_the_knob_alone);
+    RUN_TEST(test_scroll_stays_inside_the_text);
+    RUN_TEST(test_follow_ends_at_the_last_line);
     return UNITY_END();
 }

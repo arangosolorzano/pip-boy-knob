@@ -14,7 +14,7 @@ struct ThemeColors {
 // Shared styles: changing the theme recolours them here and the whole UI updates by itself.
 struct ThemeStyles {
     lv_style_t screen, dim, frame, row, row_selected, arc, arc_active, scrollbar;
-    lv_style_t slider_main, slider_indicator, slider_knob, box, sweep;
+    lv_style_t slider_main, slider_indicator, slider_knob, box, sweep, reading;  // reading: border of the text the knob scrolls
 };
 
 void theme_apply(Theme t);  // the first call creates the styles; only from the LVGL task (or before starting it)
