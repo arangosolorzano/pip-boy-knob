@@ -42,6 +42,10 @@ enum class Lang { En, Es, Count };
     /* RADIO */ \
     X(TapStation, "TAP = PLAY / STOP", "TOCA = OÍR / PARAR") X(Tuning, "TUNING", "SINTONIZANDO") \
     X(NoWifi, "NO WI-FI", "SIN WI-FI") \
+    /* Steps from Google Health */ \
+    X(StepsSetUp, "Set up from a PC: see the README", "Se configura desde un PC: mira el README") \
+    X(StepsAsk, "Asking Google Health", "Consultando Google Health") X(SignIn, "SIGN IN", "ENTRAR") \
+    X(PerDay, "%d / DAY", "%d / DÍA") \
     /* AI by voice */ \
     X(TabAi, "AI", "IA") X(Voice, "VOICE", "VOZ") X(TapTalk, "TAP TO TALK", "TOCA PARA HABLAR") \
     X(AiListening, "LISTENING", "ESCUCHANDO") X(AiSpeaking, "SPEAKING", "HABLANDO") \

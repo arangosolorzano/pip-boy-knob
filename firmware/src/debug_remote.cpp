@@ -10,6 +10,7 @@
 #include "hal/leds.h"
 #include "hal/storage.h"
 #include "net/ai_talk.h"
+#include "net/steps_client.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
 #include "ui/keyboard_view.h"
@@ -41,7 +42,7 @@ void send_snapshot() {
     lv_draw_buf_destroy(snap);
 }
 
-// "W<wifi|settings> <bytes>\n" followed by the contents. The contents are never written to Serial.
+// "W<wifi|settings|steps> <bytes>\n" followed by the contents. The contents are never written to Serial.
 void receive_config() {
     Serial.setTimeout(1000);
     const String header = Serial.readStringUntil('\n');
@@ -49,13 +50,14 @@ void receive_config() {
     const String kind = header.substring(0, space);
     const size_t len = header.substring(space + 1).toInt();
     const char* path = kind == "wifi" ? kWifiFile : (kind == "settings" ? kSettingsFile : nullptr);
+    const bool steps = kind == "steps";  // straight to the internal memory, never to the card
     static char* const buf = static_cast<char*>(ps_malloc(kConfigMaxBytes + 1));  // PSRAM: internal memory is scarce
-    const size_t got = buf && path && space > 0 && len > 0 && len <= kConfigMaxBytes ? Serial.readBytes(buf, len) : 0;
+    const size_t got = buf && (path || steps) && space > 0 && len > 0 && len <= kConfigMaxBytes ? Serial.readBytes(buf, len) : 0;
     bool ok = got > 0 && got == len;
     if (buf) buf[got] = 0;
-    if (ok) ok = storage_write_text(path, buf);
+    if (ok) ok = steps ? steps_client_set_account(steps_account(buf)) : storage_write_text(path, buf);
     if (buf) memset(buf, 0, kConfigMaxBytes + 1);  // it may hold passwords
-    if (ok) wifi_reload();
+    if (ok && !steps) wifi_reload();
     Serial.printf("\n[remote] config %s\n", ok ? "OK" : "FAILED");
 }
 

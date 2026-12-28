@@ -42,8 +42,17 @@ It uses the Chronos app and the ChronosESP32 library.
 
 - The library accepts any device, so a guard sits in front of it. Nothing from the phone is accepted until it has paired with the 6-digit code on the knob's screen.
 - Working: notifications, calls, music, volume, Google Maps directions, weather, time.
-- Not available: step count, and the list of pending reminders. Reminders only arrive when they go off.
+- Not available: step count (see [Steps](#steps)), and the list of pending reminders. Reminders only arrive when they go off.
 - An own Android app should replace it. It would also provide phone GPS, voice input and internet access through the phone.
+
+## Steps
+
+The knob asks the [Google Health API](https://developers.google.com/health) by itself. Samsung Health and others reach it through Health Connect and the Google Health app.
+
+- **Why this source:** Samsung Health has no web access that we found, Google Fit takes no new projects, and reading Health Connect directly needs an app on the phone. Our own Android app could do it later.
+- **Sign-in:** Google does not allow its sign-in for devices without a keyboard with health data, so a PC does it once. The permission goes to the knob over USB, not Wi-Fi.
+- **Each owner has their own Google Cloud project.** Sharing one would mean a security review by Google beyond 100 users.
+- **Daily totals** come from `dailyRollUp`, already merged by Google. It has admitted that they [may differ from its app](https://support.google.com/googlehealth/thread/468336291/google-health-api-step-count-clarification-and-enhancement-inquiry?hl=en).
 
 ## AI by voice
 
@@ -74,7 +83,7 @@ Gemini works; the other providers are planned. The user talks to the knob and he
 | Wi-Fi and clock | Done, with network list and on-screen keyboard |
 | Factory reset from SETTINGS | Done |
 | Phone link through Chronos | Working |
-| HEALTH, WEATHER, ALERTS | Done; steps pending |
+| HEALTH, WEATHER, ALERTS | Done; steps not yet tried on the knob with a real account |
 | PC mode over USB | Done |
 | PC mode over Bluetooth | Done |
 | AI by voice | Gemini works; other providers planned |

@@ -4,8 +4,12 @@
 
 namespace {
 
+int max_value(HealthItem item) { return item == HEALTH_STEPS ? 999999 : 99; }
+
+}  // namespace
+
 // Conversion between civil date and days (Howard Hinnant's algorithm).
-void civil(int day, int& y, int& m, int& d) {
+void civil_date(int day, int& y, int& m, int& d) {
     const int z = day + 719468;
     const int era = (z >= 0 ? z : z - 146096) / 146097;
     const int doe = z - era * 146097;
@@ -16,10 +20,6 @@ void civil(int day, int& y, int& m, int& d) {
     m = mp < 10 ? mp + 3 : mp - 9;
     y = yoe + era * 400 + (m <= 2);
 }
-
-int max_value(HealthItem item) { return item == HEALTH_STEPS ? 999999 : 99; }
-
-}  // namespace
 
 int day_number(int year, int month, int day) {
     const int y = month <= 2 ? year - 1 : year;
@@ -57,7 +57,7 @@ std::string HealthLog::serialize() const {
     std::string out;
     for (const auto& e : days_) {
         int y, m, d;
-        civil(e.first, y, m, d);
+        civil_date(e.first, y, m, d);
         char line[80];
         snprintf(line, sizeof(line), "%04d-%02d-%02d,%d,%d,%d,%d\n", y, m, d, e.second.v[0], e.second.v[1],
                  e.second.v[2], e.second.v[3]);

@@ -4,3 +4,4 @@ firmware/.pio/
 *.tgz
 .superpowers/
 __pycache__/
+client_secret*.json

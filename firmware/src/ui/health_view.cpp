@@ -8,6 +8,7 @@
 
 #include "hal/haptics.h"
 #include "health_log.h"
+#include "net/steps_client.h"
 #include "net/wifi_manager.h"
 #include "shell.h"
 #include "theme.h"
@@ -49,8 +50,13 @@ void refresh() {
         const HealthItem item = static_cast<HealthItem>(i);
         const int v = g_log.get(g_day, item);
         lv_label_set_text_static(g_name[i], tr(kNames[i]));
-        // Steps have no source yet: without data, no false zero is shown.
-        if (g_day == 0 || (item == HEALTH_STEPS && v == 0)) lv_label_set_text_static(g_value[i], "--");
+        // Without data from Google Health, no false zero is shown.
+        const StepsState source = steps_client_state();
+        const bool sign_in = item == HEALTH_STEPS && source == StepsState::Refused;
+        const bool set_up = item == HEALTH_STEPS && source == StepsState::NoAccount && v == 0;
+        if (item == HEALTH_STEPS) lv_obj_set_style_text_font(g_value[i], sign_in || set_up ? &font_mono_20 : &font_mono_28, 0);
+        if (sign_in || set_up) lv_label_set_text_static(g_value[i], tr(sign_in ? Txt::SignIn : Txt::SetUp));
+        else if (g_day == 0 || (item == HEALTH_STEPS && v == 0)) lv_label_set_text_static(g_value[i], "--");
         else lv_label_set_text_fmt(g_value[i], "%d", v);
         lv_obj_set_state(g_row[i], LV_STATE_CHECKED, i == g_sel);
     }
@@ -59,7 +65,8 @@ void refresh() {
     const int total = g_log.week_total(g_day, item);
     lv_label_set_text_static(g_title, tr(kNames[g_chart]));
     char buf[48], avg[24];
-    snprintf(avg, sizeof(avg), tr(Txt::WeekAverage), total / 7, total % 7 * 10 / 7);
+    if (item == HEALTH_STEPS) snprintf(avg, sizeof(avg), tr(Txt::PerDay), total / 7);
+    else snprintf(avg, sizeof(avg), tr(Txt::WeekAverage), total / 7, total % 7 * 10 / 7);
     snprintf(buf, sizeof(buf), tr(Txt::WeekTotal), total);
     lv_label_set_text_fmt(g_avg, "%s   %s", buf, avg);
     snprintf(buf, sizeof(buf), tr(Txt::PrevWeek), g_log.week_total(g_day - 7, item));
@@ -92,9 +99,31 @@ void change(int item, int delta) {
     refresh();
 }
 
+void take_steps() {
+    static StepsState shown = StepsState::NoAccount;
+    const StepsState state = steps_client_state();
+    std::vector<DaySteps> days;
+    if (!steps_client_take(days) && state == shown) return;
+    shown = state;
+    for (const DaySteps& d : days) {
+        if (g_log.get(d.day, HEALTH_STEPS) == d.steps) continue;
+        g_log.set(d.day, HEALTH_STEPS, d.steps);
+        g_dirty = true;
+        g_changed_ms = millis();
+    }
+    refresh();
+}
+
 void on_today_knob(int steps) { change(g_sel, steps); }
 
 void on_today_tap(lv_obj_t* obj) {
+    if (obj == g_row[HEALTH_STEPS]) {
+        haptics_tick();
+        const bool ready = steps_client_state() == StepsState::Ready;
+        if (ready) steps_client_refresh();
+        shell_toast(tr(Txt::Steps), tr(!ready ? Txt::StepsSetUp : wifi_connected() ? Txt::StepsAsk : Txt::NoWifi), 3000);
+        return;
+    }
     for (int i = 0; i < HEALTH_STEPS; ++i) {
         if (obj == g_plus[i] || obj == g_minus[i]) {
             haptics_tick();
@@ -112,6 +141,7 @@ void on_week_knob(int steps) {
 }
 
 void on_timer(lv_timer_t*) {
+    take_steps();
     static Lang lang = language();
     const int day = today();
     if (day != g_day || lang != language()) {  // day change, time just known, or language
@@ -165,7 +195,7 @@ void health_view_begin() {
         lv_obj_set_size(row, lv_pct(100), kRowH);
         lv_obj_set_pos(row, 0, i * (kRowH + 1));
         lv_obj_set_scrollable(row, false);
-        lv_obj_set_clickable(row, i != HEALTH_STEPS);
+        lv_obj_set_clickable(row, true);
         lv_obj_add_style(row, &theme_styles().row, 0);
         lv_obj_add_style(row, &theme_styles().row_selected, LV_STATE_CHECKED);
         g_row[i] = row;

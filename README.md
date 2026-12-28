@@ -28,7 +28,7 @@ All images are real screenshots taken from the device over USB.
 | Tab | What it does |
 |---|---|
 | **STAT** | Status of every part of the board, with microphone and sound tests; load, memory, temperature and network of your PC |
-| **HEALTH** | Water, coffee and beer counters, with a chart of the last 7 days |
+| **HEALTH** | Water, coffee and beer counters, and your steps from [Google Health](#build), with a chart of the last 7 days |
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
@@ -44,7 +44,7 @@ It also has:
 - Bluetooth pairing protected by a 6-digit code shown on the knob.
 - Wi-Fi setup on the knob (STAT › SYSTEM › WI-FI: network list and on-screen keyboard), over the USB cable or from the SD card, and automatic time.
 
-**Not working yet:** step counting has no data source. MAP needs the phone, because the board has no GPS.
+**Not working yet:** MAP needs the phone, because the board has no GPS.
 
 ## Controls
 
@@ -115,6 +115,30 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. See [Privacy](#privacy) for what happens with the key and with what you say.
 
+**7. Show your steps (optional).** The knob asks Google Health for them over Wi-Fi, every 15 minutes and without the phone nearby. It takes a while to set up, because each owner needs a Google Cloud project of their own. It is free.
+
+On the phone:
+
+1. Install Google Health and sign in with your personal Google account.
+2. If another app counts your steps, such as Samsung Health, let it write Steps to Health Connect. Then connect Health Connect in Google Health, under Connections › Partner apps.
+3. Check that Google Health shows today's steps.
+
+In [Google Cloud](https://console.cloud.google.com/), with the same account:
+
+1. Create a project and enable the [Google Health API](https://console.cloud.google.com/apis/library/health.googleapis.com).
+2. In [Branding](https://console.cloud.google.com/auth/branding), fill in the app's name and your email, with External as the audience. Add a home page and a privacy policy address, such as those of your copy of this project.
+3. In [Data Access](https://console.cloud.google.com/auth/scopes), add the scope that ends in `activity_and_fitness.readonly`.
+4. In [Audience](https://console.cloud.google.com/auth/audience), publish the app. If you leave it in testing, add yourself as a test user and sign in again every 7 days.
+5. In [Clients](https://console.cloud.google.com/auth/clients), create one of type Web application with the redirect address `http://localhost:8765/`, and download its JSON file. Keep that file private.
+
+On the PC, with the knob on Wi-Fi and connected by USB, outside PC mode:
+
+1. Run `python -m pip install pyserial` once.
+2. Open `pc/Google steps.bat` and sign in. Google warns that the app is not verified: it is the one you have just created.
+3. Wait for "Done". The PC is not needed any more, and you can delete the JSON file.
+
+If STEPS says SIGN IN, Google no longer accepts the permission: open the same program again.
+
 ### Tests
 
 The logic that does not depend on hardware is tested on the PC. This needs a C++ compiler such as GCC.
@@ -132,6 +156,8 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 - Phone data is only accepted after pairing with the code.
 - The PC's figures are sent unencrypted, and only inside the local network.
 - What you ask the AI, as sound, goes to Google over an encrypted connection. With a free key, Google may use it to improve its products. The conversation is not saved on the knob.
+- The knob can only read your Google Health activity, not change it. It asks for the daily steps and nothing else. They stay on the knob, and SETTINGS › RESET does not erase them, like the other HEALTH counters.
+- The Google permission for the steps is kept in the knob **unencrypted**. RESET erases it from the knob; you can also withdraw it in [your Google account](https://myaccount.google.com/connections).
 - The AI key is kept in the knob **unencrypted**, like the Wi-Fi passwords. SETTINGS › RESET erases both.
 - Notification texts never go to the serial log. The history lives in memory and is lost on power-off.
 - After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
@@ -141,11 +167,11 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 ```
 firmware/lib/core   logic without hardware, unit tested
 firmware/src/hal    drivers for the board
-firmware/src/net    Wi-Fi, time, weather, radio and AI
+firmware/src/net    Wi-Fi, time, weather, radio, AI and steps
 firmware/src/phone  Bluetooth link with the phone
 firmware/src/ui     interface, themes and fonts
 firmware/tools      setup wizard, remote control, screenshots
-pc                  Windows program that sends the PC's figures
+pc                  Windows programs: the PC's figures, and the sign-in for the steps
 docs                design, hardware notes, configuration templates
 ```
 

@@ -142,6 +142,7 @@ private:
             return true;
         }
         while (p_ < end_ && *p_ && !strchr(" \n\r\t,]}", *p_)) ++p_;
+        if (depth && p_ >= end_) return false;  // cut short: the number may go on
         n = p_ - s;
         const bool word = (n == 4 && (!memcmp(s, "true", 4) || !memcmp(s, "null", 4))) || (n == 5 && !memcmp(s, "false", 5));
         if (!word && !is_number(s, n)) return false;

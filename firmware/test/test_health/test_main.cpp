@@ -1,7 +1,11 @@
 // Tests for the health log: counters per day, week, totals and saving as text.
 #include <unity.h>
 
+#include <stdio.h>
+
 #include "health_log.h"
+#include "json_text.h"
+#include "steps_feed.h"
 
 void setUp() {}
 void tearDown() {}
@@ -62,6 +66,68 @@ void test_old_days_are_dropped() {
     TEST_ASSERT_TRUE(log.serialize().size() < 3900);  // fits in one NVS entry
 }
 
+static std::vector<DaySteps> parse(std::string s) { return steps_parse(&s[0], s.size()); }
+
+void test_civil_date() {
+    int y, m, d;
+    for (const int day : {0, kDay, day_number(2028, 2, 29), day_number(2027, 1, 1)}) {
+        civil_date(day, y, m, d);
+        TEST_ASSERT_EQUAL(day, day_number(y, m, d));
+    }
+    civil_date(kDay, y, m, d);
+    TEST_ASSERT_EQUAL(2026, y);
+    TEST_ASSERT_EQUAL(12, m);
+    TEST_ASSERT_EQUAL(23, d);
+}
+void test_account_needs_its_three_parts() {
+    const StepsAccount a = steps_account("CLIENT_ID=id.apps\nCLIENT_SECRET=s-1\nREFRESH_TOKEN=1//0g=\n");
+    TEST_ASSERT_TRUE(a.valid());
+    TEST_ASSERT_EQUAL_STRING("id.apps", a.client_id.c_str());
+    TEST_ASSERT_EQUAL_STRING("s-1", a.client_secret.c_str());
+    TEST_ASSERT_EQUAL_STRING("1//0g=", a.refresh_token.c_str());
+    TEST_ASSERT_FALSE(steps_account("CLIENT_ID=id\nCLIENT_SECRET=s\n").valid());
+    TEST_ASSERT_FALSE(steps_account("").valid());
+}
+void test_token_form_encodes_every_value() {
+    TEST_ASSERT_EQUAL_STRING("grant_type=refresh_token&client_id=a.b&client_secret=c%2Bd&refresh_token=1%2F%2F0g%3D",
+                             steps_token_form({"a.b", "c+d", "1//0g="}).c_str());
+}
+void test_access_token() {
+    StepsToken t;
+    std::string s = R"({"access_token": "ya29.x", "expires_in": 3599, "scope": "x", "token_type": "Bearer"})";
+    TEST_ASSERT_TRUE(steps_token(&s[0], s.size(), t));
+    TEST_ASSERT_EQUAL_STRING("ya29.x", t.access.c_str());
+    TEST_ASSERT_EQUAL(3599, t.seconds);
+    s = R"({"error": "invalid_grant", "error_description": "Token has been expired or revoked."})";
+    TEST_ASSERT_FALSE(steps_token(&s[0], s.size(), t));
+}
+void test_request_covers_whole_days() {
+    TEST_ASSERT_EQUAL_STRING(
+        R"({"range":{"start":{"date":{"year":2026,"month":12,"day":20},"time":{"hours":0}},"end":{"date":{"year":2027,"month":1,"day":3},"time":{"hours":0}}},"windowSizeDays":1})",
+        steps_request(day_number(2027, 1, 2), 14).c_str());  // the end is not included
+}
+void test_daily_steps() {
+    const auto d = parse(R"({"rollupDataPoints":[
+        {"civilStartTime":{"date":{"year":2026,"month":12,"day":23},"time":{}},"civilEndTime":{"date":{"year":2026,"month":12,"day":24},"time":{}},"steps":{"countSum":"3822"}},
+        {"civilStartTime":{"date":{"year":2026,"month":12,"day":22},"time":{}},"civilEndTime":{"date":{"year":2026,"month":12,"day":23},"time":{}}},
+        {"steps":{"countSum":"15"},"civilStartTime":{"date":{"year":2026,"month":12,"day":21},"time":{}}}]})");
+    TEST_ASSERT_EQUAL(2, d.size());  // the day without a figure is left as it was
+    TEST_ASSERT_EQUAL(kDay, d[0].day);
+    TEST_ASSERT_EQUAL(3822, d[0].steps);
+    TEST_ASSERT_EQUAL(kDay - 2, d[1].day);
+    TEST_ASSERT_EQUAL(15, d[1].steps);
+}
+void test_strange_answers_give_no_steps() {
+    TEST_ASSERT_EQUAL(0, parse("{}").size());
+    TEST_ASSERT_EQUAL(0, parse("<html>").size());
+    TEST_ASSERT_EQUAL(0, parse(R"({"rollupDataPoints":[{"civilStartTime":{"date":{"year":2026,"month":13,"day":40}},"steps":{"countSum":"5"}},
+        {"steps":{"countSum":"6"}},{"civilStartTime":{"date":{"year":2026,"month":12,"day":23}},"steps":{"countSum":"x"}}]})").size());
+}
+void test_a_number_cut_short_is_not_taken() {
+    std::string s = R"({"a":70)";
+    TEST_ASSERT_FALSE(json_walk(&s[0], s.size(), [](const char*, JsonType, char*, size_t) { TEST_FAIL(); }));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_day_number);
@@ -71,5 +137,13 @@ int main() {
     RUN_TEST(test_save_and_load);
     RUN_TEST(test_garbage_is_ignored);
     RUN_TEST(test_old_days_are_dropped);
+    RUN_TEST(test_civil_date);
+    RUN_TEST(test_account_needs_its_three_parts);
+    RUN_TEST(test_token_form_encodes_every_value);
+    RUN_TEST(test_access_token);
+    RUN_TEST(test_request_covers_whole_days);
+    RUN_TEST(test_daily_steps);
+    RUN_TEST(test_strange_answers_give_no_steps);
+    RUN_TEST(test_a_number_cut_short_is_not_taken);
     return UNITY_END();
 }

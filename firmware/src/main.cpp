@@ -17,6 +17,7 @@
 #include "hal/usb_pc.h"
 #include "net/ai_talk.h"
 #include "net/radio_player.h"
+#include "net/steps_client.h"
 #include "net/weather_client.h"
 #include "net/wifi_manager.h"
 #include "phone/chronos_link.h"
@@ -128,6 +129,7 @@ void setup() {
     if (!audio_begin()) Serial.println("PIPBOY audio task FAILED");
     radio_begin();  // after the audio, which owns the output
     ai_talk_begin();
+    steps_client_begin();
     shell_set_sys_tap_cb(on_sys_tap);
     shell_set_status_tap_cb(pc_view_ask);
     lv_timer_create(show_audio_state, 100, nullptr);

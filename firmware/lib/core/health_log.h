@@ -6,6 +6,7 @@
 enum HealthItem { HEALTH_WATER, HEALTH_COFFEE, HEALTH_BEER, HEALTH_STEPS, HEALTH_ITEMS };
 
 int day_number(int year, int month, int day);  // 0 = 1970-01-01
+void civil_date(int day, int& year, int& month, int& date);
 int weekday(int day);                          // 0 = Sunday
 
 class HealthLog {

@@ -9,7 +9,6 @@
 #include <esp_transport_ws.h>
 #include <esp_wifi.h>
 #include <lwip/sockets.h>
-#include <mbedtls/platform.h>
 
 #include <algorithm>
 #include <atomic>
@@ -25,6 +24,7 @@
 #include "phone_text.h"
 #include "radio_player.h"
 #include "stations.h"
+#include "tls_memory.h"
 #include "wifi_manager.h"
 
 // From the coexistence library of ESP-IDF, which does not publish them in a header.
@@ -60,10 +60,6 @@ struct Buffers {
     char *message, *up;
     int16_t *mic, *mono, *play;
 };
-
-// Encrypted connections do not fit in internal memory; in PSRAM they do.
-void* tls_calloc(size_t n, size_t size) { return heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
-void tls_free(void* p) { heap_caps_free(p); }
 
 // Sharing the radio with Bluetooth makes Wi-Fi sleep between turns: messages wait up to 160 ms and 5 s of microphone
 // take 5.5 to go out. Awake they wait 12 ms. The Bluetooth link holds meanwhile. Awake is only allowed without sharing.
@@ -384,7 +380,7 @@ void ai_task(void*) {
         g_error = AiError::None;
         g_state = AiState::Connecting;
         if (!b.voice) {  // only whoever talks to the AI pays for its memory
-            mbedtls_platform_set_calloc_free(tls_calloc, tls_free);
+            tls_memory_in_psram();
             b = {psram<uint8_t>(kVoice), psram<char>(kMessage), psram<char>(gemini_audio_size(kMicFrames)),
                  psram<int16_t>(kMicFrames * 2), psram<int16_t>(kMicFrames), psram<int16_t>(kPlayFrames * 2)};
             if (!b.voice || !b.message || !b.up || !b.mic || !b.mono || !b.play) {
