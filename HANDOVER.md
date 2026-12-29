@@ -2,7 +2,7 @@
 
 Read this first when resuming work. Keep it short: update "Where we are" and "Next steps" at the end of each session, and delete what is done.
 
-*Last updated: 2026-12-28.*
+*Last updated: 2026-12-29.*
 
 ## Night of 2026-12-28: start here
 
@@ -15,9 +15,11 @@ The user asked for a night of work on the Android app without questions, to revi
 - **COMPUTER fixed:** the PC program was not running, and it also could take long to find the knob. See the COMPUTER line below.
 - **Checked:** 239 native tests, 34 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
 
+**2026-12-29: Play Protect blocked the installation** ("App blocked to protect your device"). The APK had been opened from a messaging app. [Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked) says apps that arrive through a browser, a messaging app or a file manager are blocked when they can read notifications, and ours has to. The same page accepts passing notifications to a wearable device as a use. For the test, the way to try is `adb` over the cable, not confirmed yet. Other people will meet the same block, so sharing the app probably needs Google Play or an appeal to Google: to be decided.
+
 **Not checked: the app has never run on a phone.** The first test is the user's:
 
-1. Copy the APK to the phone, open it and allow the installation. Leave Chronos installed.
+1. Install the APK with `adb install` over the cable (opening it on the phone is blocked, see above). Leave Chronos installed.
 2. KNOB › CONNECT THE KNOB. It should find the one already paired and say CONNECTED.
 3. ALERTS: allow access, then SEND A TEST NOTICE.
 4. HEALTH and WEATHER: allow, and look at HEALTH › BODY on the knob.

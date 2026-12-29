@@ -28,7 +28,7 @@ cd android
 
 The first build makes a signing key in `~/.pipboy-build/android/signing`. Keep a copy: Android only updates an app that carries the same signature.
 
-Copy the APK to the phone and open it. Then, in the app:
+Install it over the USB cable with `adb install pip-boy-knob.apk`. Opened on the phone from a browser, a messaging app or a file manager, Play Protect [blocks it](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked), because it can read notifications. Then, in the app:
 
 1. **KNOB**: connect the knob. One already paired with Chronos is found at once.
 2. **ALERTS**: allow notification access. For an app that does not come from a store, Android may first ask for "Allow restricted settings" in the app's information.
