@@ -1,7 +1,8 @@
 // Builds the app without the Android SDK: it compiles against the open source classes of Android that Robolectric
 // publishes, and packs with aapt2, d8 and apksig, all from Maven. Nothing to install but a JDK 21.
 //   gradle test    the tests
-//   gradle apk     build/pip-boy-knob.apk, signed with the key in ~/.pipboy-build/android/signing (made the first time)
+//   gradle apk     build/knob-manager.apk, signed with the key in ~/.pipboy-build/android/signing (made the first time)
+//   gradle bundle  build/knob-manager.aab, the same app for Google Play
 import java.math.BigInteger
 import java.security.SecureRandom
 import java.util.zip.CRC32
@@ -26,6 +27,7 @@ val aapt2 = configurations.create("aapt2")
 val d8 = configurations.create("d8")
 val apksig = configurations.create("apksig")
 val android = configurations.create("android")
+val bundletool = configurations.create("bundletool")
 val testAars = configurations.create("testAars") { isTransitive = false } // Robolectric needs them; the app does not
 val testJars = tasks.register("testJars") {
     val target = layout.buildDirectory.dir("test-jars")
@@ -51,6 +53,7 @@ dependencies {
     aapt2("com.android.tools.build:aapt2:9.5.3-16666295:" + if (system.isWindows) "windows" else if (system.isMacOsX) "osx" else "linux")
     d8("com.android.tools:r8:9.5.39")
     apksig("com.android.tools.build:apksig:9.5.3")
+    bundletool("com.android.tools.build:bundletool:1.18.3")
 }
 
 tasks.test {
@@ -78,6 +81,7 @@ abstract class Resources : DefaultTask() {
     @get:Classpath abstract val framework: ConfigurableFileCollection
     @get:Internal abstract val work: DirectoryProperty
     @get:OutputFile abstract val packed: RegularFileProperty
+    @get:OutputFile abstract val packedForPlay: RegularFileProperty
     @get:OutputDirectory abstract val java: DirectoryProperty
 
     @TaskAction fun run() {
@@ -87,6 +91,10 @@ abstract class Resources : DefaultTask() {
         exec.exec {
             commandLine(aapt2, "link", "-I", framework.singleFile.path, "--manifest", manifest.get().asFile.path,
                 "--java", java.get().asFile.path, "-o", packed.get().asFile.path, compiled.path)
+        }
+        exec.exec {
+            commandLine(aapt2, "link", "--proto-format", "-I", framework.singleFile.path, "--manifest", manifest.get().asFile.path,
+                "-o", packedForPlay.get().asFile.path, compiled.path)
         }
     }
 }
@@ -98,6 +106,7 @@ val appResources = tasks.register<Resources>("androidResources") {
     framework.from(android)
     work = out.dir("res-work")
     packed = out.file("resources.apk")
+    packedForPlay = out.file("resources-play.apk")
     java = out.dir("r-java")
 }
 sourceSets.main { java.srcDir(appResources.flatMap { it.java }) }
@@ -109,7 +118,7 @@ tasks.processTestResources {
     inputs.file(apk)
     doLast {
         destinationDir.resolve("com/android/tools/test_config.properties").apply { parentFile.mkdirs() }.writeText(
-            listOf("android_merged_manifest" to manifest, "android_resource_apk" to apk.get().asFile.path, "android_custom_package" to "app.pipboyknob")
+            listOf("android_merged_manifest" to manifest, "android_resource_apk" to apk.get().asFile.path, "android_custom_package" to "app.knobmanager")
                 .joinToString("\n") { (k, v) -> "$k=" + v.replace('\\', '/') },
         )
     }
@@ -179,7 +188,7 @@ val signingKey = tasks.register<Exec>("signingKey") {
 
 tasks.register<JavaExec>("apk") {
     dependsOn(unsigned, signingKey)
-    val target = out.file("pip-boy-knob.apk")
+    val target = out.file("knob-manager.apk")
     inputs.files(unsigned)
     outputs.file(target)
     classpath = apksig
@@ -190,4 +199,33 @@ tasks.register<JavaExec>("apk") {
         args(layout.projectDirectory.file("sign/Sign.java").asFile.path, signing.resolve("app.p12").path,
             signing.resolve("password.txt").path, unsigned.get().outputs.files.singleFile.path, target.get().asFile.path)
     }
+}
+
+// Google Play takes a bundle: the same contents in other folders, from which it makes the APK of each phone.
+val module = tasks.register<Zip>("playModule") {
+    dependsOn(dex)
+    destinationDirectory = out
+    archiveFileName = "base.zip"
+    from(appResources.flatMap { it.packedForPlay }.map { zipTree(it) }) {
+        eachFile { if (path == "AndroidManifest.xml") path = "manifest/AndroidManifest.xml" }
+        includeEmptyDirs = false
+    }
+    from(out.dir("dex")) { into("dex") }
+}
+val unsignedBundle = tasks.register<JavaExec>("unsignedBundle") {
+    val from = module.flatMap { it.archiveFile }
+    val target = out.file("unsigned.aab")
+    inputs.file(from)
+    outputs.file(target)
+    classpath = bundletool
+    mainClass = "com.android.tools.build.bundletool.BundleToolMain"
+    doFirst { args = listOf("build-bundle", "--modules=${from.get().asFile.path}", "--output=${target.get().asFile.path}", "--overwrite") }
+}
+tasks.register<Exec>("bundle") {
+    dependsOn(unsignedBundle, signingKey)
+    val target = out.file("knob-manager.aab")
+    inputs.file(out.file("unsigned.aab"))
+    outputs.file(target)
+    commandLine("${System.getProperty("java.home")}/bin/jarsigner", "-keystore", signing.resolve("app.p12").path, "-storepass:file",
+        signing.resolve("password.txt").path, "-signedjar", target.get().asFile.path, out.file("unsigned.aab").get().asFile.path, "app")
 }

@@ -1,4 +1,4 @@
-package app.pipboyknob.core
+package app.knobmanager.core
 
 /**
  * What waits to be sent, one piece at a time. The newest state replaces one that has not left yet (nobody needs an

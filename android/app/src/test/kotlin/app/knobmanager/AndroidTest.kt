@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.app.Activity
 import android.app.Notification
@@ -19,14 +19,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
-import app.pipboyknob.core.Forecast
-import app.pipboyknob.core.FromKnob
-import app.pipboyknob.core.Health
-import app.pipboyknob.core.Link
-import app.pipboyknob.core.Message
-import app.pipboyknob.core.Place
-import app.pipboyknob.core.Receiver
-import app.pipboyknob.core.ToKnob
+import app.knobmanager.core.Forecast
+import app.knobmanager.core.FromKnob
+import app.knobmanager.core.Health
+import app.knobmanager.core.Link
+import app.knobmanager.core.Message
+import app.knobmanager.core.Place
+import app.knobmanager.core.Receiver
+import app.knobmanager.core.ToKnob
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -91,10 +91,10 @@ class AndroidTest {
 
     private fun shot(s: Screen, name: String) {
         val w = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
-        val h = View.MeasureSpec.makeMeasureSpec(1560, View.MeasureSpec.EXACTLY)
+        val h = View.MeasureSpec.makeMeasureSpec(1440, View.MeasureSpec.EXACTLY)
         s.root.measure(w, h)
-        s.root.layout(0, 0, 720, 1560)
-        val b = Bitmap.createBitmap(720, 1560, Bitmap.Config.ARGB_8888)
+        s.root.layout(0, 0, 720, 1440)
+        val b = Bitmap.createBitmap(720, 1440, Bitmap.Config.ARGB_8888)
         s.root.draw(Canvas(b))
         val file = File(System.getProperty("shots"), "$name.png").also { it.parentFile!!.mkdirs() }
         file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -102,6 +102,12 @@ class AndroidTest {
         for (t in all(s.root).filterIsInstance<TextView>()) if (t.maxLines == 1) {
             assertTrue("cut: ${t.text}", t.paint.measureText(t.text.toString()) <= t.width - t.paddingLeft - t.paddingRight + 1)
         }
+    }
+
+    @Test fun `the store name is neutral`() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertEquals("app.knobmanager", app.packageName)
+        assertEquals("Knob Manager", app.applicationInfo.loadLabel(app.packageManager).toString())
     }
 
     @Test fun `pages with everything working`() {

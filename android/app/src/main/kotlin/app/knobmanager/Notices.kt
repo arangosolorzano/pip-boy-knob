@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.app.Notification
 import android.content.ComponentName
@@ -12,10 +12,10 @@ import android.media.session.PlaybackState
 import android.provider.Settings.Secure
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import app.pipboyknob.core.Arrow
-import app.pipboyknob.core.Message
-import app.pipboyknob.core.Route
-import app.pipboyknob.core.ToKnob
+import app.knobmanager.core.Arrow
+import app.knobmanager.core.Message
+import app.knobmanager.core.Route
+import app.knobmanager.core.ToKnob
 
 /** Notices, calls, Google Maps directions and music. Android runs it while the user allows notification access. */
 class Notices : NotificationListenerService() {

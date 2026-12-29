@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.Manifest
 import android.app.Notification
@@ -17,9 +17,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import app.pipboyknob.core.Link
-import app.pipboyknob.core.Message
-import app.pipboyknob.core.ToKnob
+import app.knobmanager.core.Link
+import app.knobmanager.core.Message
+import app.knobmanager.core.ToKnob
 import java.time.OffsetDateTime
 
 /** Keeps the link alive with the app closed, and sends what changes by itself: time, weather and health. */
@@ -109,7 +109,7 @@ class KnobService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notice = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_knob)
-            .setContentTitle("Pip-Boy Knob")
+            .setContentTitle("Knob Manager")
             .setContentText(if (Hub.state == KnobLink.State.READY) t.connected else t.searching)
             .setContentIntent(open)
             .setOngoing(true)

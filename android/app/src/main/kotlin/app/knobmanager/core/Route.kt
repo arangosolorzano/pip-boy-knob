@@ -1,4 +1,4 @@
-package app.pipboyknob.core
+package app.knobmanager.core
 
 /** Directions of Google Maps, as its notification shows them. */
 data class Route(

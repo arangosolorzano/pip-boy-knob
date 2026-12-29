@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -19,8 +19,8 @@ import android.os.Bundle
 import android.provider.Settings as System
 import android.view.View
 import android.view.WindowManager
-import app.pipboyknob.core.Message
-import app.pipboyknob.core.ToKnob
+import app.knobmanager.core.Message
+import app.knobmanager.core.ToKnob
 import java.util.regex.Pattern
 
 /** Asks for what Android needs and sends the settings. The screen itself is in [Screen]. */
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         }
 
         override fun testNotice() = Hub.send(
-            Message(ToKnob.ALERT).put(1, "Pip-Boy").put(2, "Vault-Tec").put(3, Texts.current.testText).put(4, false),
+            Message(ToKnob.ALERT).put(1, "Knob Manager").put(2, Texts.current.testTitle).put(3, Texts.current.testText).put(4, false),
         )
 
         override fun allowHealth() {

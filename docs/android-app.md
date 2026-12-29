@@ -1,6 +1,10 @@
-# Android app and its link with the knob
+# Knob Manager, the Android app, and its link with the knob
 
 Our own app replaces Chronos: one app, no accounts, no cloud. Decided by the user on 2026-12-28, who also asked for the night of the 28th to be spent on it without questions: the choices marked *(mine)* were made then and can be changed.
+
+The app is called **Knob Manager** (`app.knobmanager`): a neutral name for Google Play, asked for by the user on 2026-12-29. The identifier can never change once it has been uploaded.
+
+![Pages with a knob connected, with example data](images/app.png)
 
 ## What it does
 
@@ -23,16 +27,29 @@ It needs a JDK 21 and nothing else: no Android Studio and no Android SDK. It com
 ```sh
 cd android
 ./gradlew test     # the tests, and pictures of every page in app/build/shots
-./gradlew apk      # app/build/pip-boy-knob.apk
+./gradlew apk      # app/build/knob-manager.apk
+./gradlew bundle   # app/build/knob-manager.aab, for Google Play
 ```
 
 The first build makes a signing key in `~/.pipboy-build/android/signing`. Keep a copy: Android only updates an app that carries the same signature.
 
-Install it over the USB cable with `adb install pip-boy-knob.apk`. Opened on the phone from a browser, a messaging app or a file manager, Play Protect [blocks it](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked), because it can read notifications. Then, in the app:
+Install it from Google Play (below), or over the USB cable with `adb install knob-manager.apk`. Opened on the phone from a browser, a messaging app or a file manager, Play Protect [blocks it](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked), because it can read notifications.
+
+Then, in the app:
 
 1. **KNOB**: connect the knob. One already paired with Chronos is found at once.
 2. **ALERTS**: allow notification access. For an app that does not come from a store, Android may first ask for "Allow restricted settings" in the app's information.
 3. **HEALTH** and **WEATHER**: allow what you want.
+
+## Google Play
+
+Read in Google's help on 2026-12-29:
+
+1. **Developer account:** [one payment of US$25](https://support.google.com/googleplay/android-developer/answer/6112435), identity check, and access to an Android phone. A personal account [shows the legal name, the country and the developer email](https://support.google.com/googleplay/android-developer/answer/13628312) in the store.
+2. **Internal test:** [up to 100 people by email](https://support.google.com/googleplay/android-developer/answer/9845334), possible before the store page is complete. Testers install from a Play link. This is the first goal. Raise `versionCode` in the manifest for every upload.
+3. **Closed test, then everyone:** a new personal account needs [12 testers during 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465). From here on Google also asks for the store page, a privacy policy, the data safety form and the [health declaration](https://support.google.com/googleplay/android-developer/answer/14738291), and reviews the app. Reading notifications and health data are what it may question.
+
+The pictures in `app/build/shots` are 720x1440, within the store's limit of 2:1.
 
 ## State
 

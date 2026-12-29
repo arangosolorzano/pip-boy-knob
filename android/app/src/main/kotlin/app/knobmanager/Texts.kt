@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import java.util.Locale
 
@@ -57,6 +57,7 @@ class Texts private constructor(private val es: Boolean) {
     val whichApps = t("WHICH APPS", "QUÉ APPS")
     val noAppsYet = t("Apps appear here when they first notify.", "Las apps aparecen aquí cuando avisan por primera vez.")
     val test = t("SEND A TEST NOTICE", "ENVIAR UN AVISO DE PRUEBA")
+    val testTitle = t("Test", "Prueba")
     val testText = t("The knob hears you", "El knob te oye")
 
     val healthWhy = t(

@@ -1,12 +1,12 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.os.Handler
 import android.os.Looper
-import app.pipboyknob.core.Forecast
-import app.pipboyknob.core.FromKnob
-import app.pipboyknob.core.Health
-import app.pipboyknob.core.Message
-import app.pipboyknob.core.Place
+import app.knobmanager.core.Forecast
+import app.knobmanager.core.FromKnob
+import app.knobmanager.core.Health
+import app.knobmanager.core.Message
+import app.knobmanager.core.Place
 
 /**
  * Where the parts meet: the service puts the link here; notices, music, health and weather leave what they have; the

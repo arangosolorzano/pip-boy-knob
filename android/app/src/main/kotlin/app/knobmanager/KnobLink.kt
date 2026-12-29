@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
@@ -17,10 +17,10 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import app.pipboyknob.core.Link
-import app.pipboyknob.core.Message
-import app.pipboyknob.core.Outbox
-import app.pipboyknob.core.Receiver
+import app.knobmanager.core.Link
+import app.knobmanager.core.Message
+import app.knobmanager.core.Outbox
+import app.knobmanager.core.Receiver
 import java.util.UUID
 
 /**

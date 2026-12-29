@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -9,8 +9,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
-import app.pipboyknob.core.Forecast
-import app.pipboyknob.core.Place
+import app.knobmanager.core.Forecast
+import app.knobmanager.core.Place
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors

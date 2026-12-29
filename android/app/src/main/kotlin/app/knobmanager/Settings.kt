@@ -1,7 +1,7 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.content.Context
-import app.pipboyknob.core.Place
+import app.knobmanager.core.Place
 
 /** What the app remembers. No notices, keys or passwords. */
 class Settings(context: Context) {

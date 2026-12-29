@@ -1,4 +1,4 @@
-package app.pipboyknob.core
+package app.knobmanager.core
 
 import java.io.ByteArrayOutputStream
 

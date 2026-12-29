@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.annotation.TargetApi
 import android.content.Context
@@ -19,7 +19,7 @@ import android.health.connect.datatypes.StepsRecord
 import android.health.connect.datatypes.TotalCaloriesBurnedRecord
 import android.os.Build
 import android.os.OutcomeReceiver
-import app.pipboyknob.core.Health
+import app.knobmanager.core.Health
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period

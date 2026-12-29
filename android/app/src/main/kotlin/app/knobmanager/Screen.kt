@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.content.Context
 import android.content.res.ColorStateList
@@ -18,9 +18,9 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import app.pipboyknob.core.Forecast
-import app.pipboyknob.core.Health
-import app.pipboyknob.core.Place
+import app.knobmanager.core.Forecast
+import app.knobmanager.core.Health
+import app.knobmanager.core.Place
 
 /** The app's five pages, with the look of the knob. It only draws [State] and calls [Actions]. */
 class Screen(private val c: Context, private val actions: Actions) {

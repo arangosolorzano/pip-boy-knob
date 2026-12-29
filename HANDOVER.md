@@ -10,16 +10,16 @@ The user asked for a night of work on the Android app without questions, to revi
 
 **Done**
 
-- **The app exists and builds:** `%USERPROFILE%\.pipboy-build\android\build\pip-boy-knob.apk` (0.7 MB, Android 8 and later; health needs 14). Notices with a switch per app, calls, music and volume, Google Maps, weather, steps and other health figures from Health Connect, the AI key and a Wi-Fi network for the knob. English, and Spanish on phones in Spanish.
+- **The app exists and builds:** `%USERPROFILE%\.pipboy-build\android\build\knob-manager.apk` (0.7 MB, Android 8 and later; health needs 14). Notices with a switch per app, calls, music and volume, Google Maps, weather, steps and other health figures from Health Connect, the AI key and a Wi-Fi network for the knob. English, and Spanish on phones in Spanish.
 - **The knob understands it:** its own Bluetooth service, a new HEALTH › BODY page (distance, energy, heart, sleep), and notices of a call that go away when it stops ringing. Chronos keeps working and is ignored while our app is connected. This firmware is on the board.
 - **COMPUTER fixed:** the PC program was not running, and it also could take long to find the knob. See the COMPUTER line below.
-- **Checked:** 239 native tests, 34 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
+- **Checked:** 239 native tests, 35 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
 
-**2026-12-29: Play Protect blocked the installation** ("App blocked to protect your device"). The APK had been opened from a messaging app. [Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked) says apps that arrive through a browser, a messaging app or a file manager are blocked when they can read notifications, and ours has to. The same page accepts passing notifications to a wearable device as a use. For the test, the way to try is `adb` over the cable, not confirmed yet. Other people will meet the same block, so sharing the app probably needs Google Play or an appeal to Google: to be decided.
+**2026-12-29: Play Protect blocked the installation** ("App blocked to protect your device"). The APK had been opened from a messaging app. [Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked) says apps that arrive through a browser, a messaging app or a file manager are blocked when they can read notifications, and ours has to. The same page accepts passing notifications to a wearable device as a use. The user does not want to install over the cable: **the way is Google Play**, starting with an internal test, and under a neutral name. The app is now **Knob Manager** (`app.knobmanager`), and `knob-manager.aab`, next to the APK, is the file to upload; Google's `bundletool` accepts it. Steps and requirements: [android-app.md](docs/android-app.md#google-play). Waiting for the user to open the developer account.
 
 **Not checked: the app has never run on a phone.** The first test is the user's:
 
-1. Install the APK with `adb install` over the cable (opening it on the phone is blocked, see above). Leave Chronos installed.
+1. Upload the bundle to an internal test and install it from its Play link. Leave Chronos installed.
 2. KNOB › CONNECT THE KNOB. It should find the one already paired and say CONNECTED.
 3. ALERTS: allow access, then SEND A TEST NOTICE.
 4. HEALTH and WEATHER: allow, and look at HEALTH › BODY on the knob.
@@ -176,7 +176,7 @@ The app, from Git Bash. `PIPBOY_BUILD` keeps the build out of OneDrive:
 
 ```sh
 export JAVA_HOME="$USERPROFILE/.pipboy-build/android/jdk/jdk-21.0.13.1+2" PIPBOY_BUILD="$USERPROFILE/.pipboy-build/android/build"
-cd android && ./gradlew test apk
+cd android && ./gradlew test apk bundle
 ```
 
 `remote.py f` lists every file on the SD card. The line `@D<folder>` deletes a folder of its root, except `/pipboy`.

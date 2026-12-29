@@ -1,4 +1,4 @@
-package app.pipboyknob
+package app.knobmanager
 
 import android.Manifest
 import android.app.Application
