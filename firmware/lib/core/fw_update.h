@@ -5,7 +5,7 @@
 
 // Updating the knob by itself, over Wi-Fi. A small text, published next to the firmware, says what there is; its
 // signature proves who made it (docs/android-app.md).
-constexpr const char* kFirmwareVersion = "0.2";
+constexpr const char* kFirmwareVersion = "0.3";
 constexpr size_t kMaxFirmware = 0x600000;  // a program slot of partitions_16mb.csv
 
 struct FwUpdate {

@@ -53,6 +53,16 @@ int HealthLog::week_total(int last_day, HealthItem item) const {
     return total;
 }
 
+std::string HealthLog::week_text(int last_day) const {
+    std::string out;
+    for (int day = last_day - 6; day <= last_day; ++day) {
+        if (!out.empty()) out += ';';
+        out += std::to_string(day);
+        for (int i = 0; i < HEALTH_ITEMS; ++i) out += ',' + std::to_string(get(day, static_cast<HealthItem>(i)));
+    }
+    return out;
+}
+
 std::string HealthLog::serialize() const {
     std::string out;
     for (const auto& e : days_) {

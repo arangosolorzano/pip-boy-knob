@@ -46,7 +46,7 @@ std::atomic<bool> g_app{false};        // connected: it wins over Chronos
 std::atomic<bool> g_app_hello{false};  // it wants to know how the knob is
 std::atomic<int> g_app_protocol{1};    // what the app understands
 std::atomic<int> g_find{-1};           // 1: make the phone ring, 0: stop
-bool g_ask_state = false, g_ask_stations = false;  // only the phone task
+bool g_ask_week = false, g_ask_state = false, g_ask_stations = false;  // only the phone task
 std::deque<AppMessage> g_messages;     // complete ones, for the phone task
 AppReceiver g_receiver;                // only the NimBLE task (or the test) uses it
 PhoneHealth g_health;
@@ -468,6 +468,7 @@ void app_message(const AppMessage& m) {
         case APP_HELLO:
             g_app_protocol = static_cast<int>(m.number(1, 1));
             g_app_hello = true;
+            g_ask_week = true;
             break;
         case APP_TIME: clock_from_phone(m.number(1, 0), static_cast<int>(m.number(2, 0))); break;
         case APP_ALERT: set_alert(m.text(1).c_str(), m.text(2).c_str(), m.text(3).c_str(), m.number(4, 0) == 1); break;
@@ -535,6 +536,12 @@ void app_report() {
     if (g_ask_stations) {
         g_ask_stations = false;
         g_guard.send_app(app_control_stations());
+    }
+    static uint32_t week = 0;
+    if (g_app_protocol >= 3 && (g_ask_week || week != app_control_week_changes())) {
+        week = app_control_week_changes();
+        g_ask_week = false;
+        g_guard.send_app(app_control_week());
     }
     const int find = g_find.exchange(-1);
     if (find >= 0) g_guard.send_app(AppMessage(KNOB_FIND).put(1, find));

@@ -23,6 +23,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import app.knobmanager.core.Chat
+import app.knobmanager.core.Counter
 import app.knobmanager.core.Forecast
 import app.knobmanager.core.Health
 import app.knobmanager.core.KnobState
@@ -30,6 +31,7 @@ import app.knobmanager.core.Place
 import app.knobmanager.core.Quiet
 import app.knobmanager.core.Station
 import app.knobmanager.core.Update
+import app.knobmanager.core.Week
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
@@ -58,6 +60,7 @@ class Screen(private val c: Context, private val actions: Actions) {
         val playing: Int = -1,
         val update: Update? = null,
         val ringing: Boolean = false,
+        val week: Week? = null,
         val keepChats: Boolean = true,
         val chats: List<Chat> = emptyList(),
     )
@@ -86,6 +89,7 @@ class Screen(private val c: Context, private val actions: Actions) {
         fun quiet(q: Quiet)
         fun pickQuiet(start: Boolean)
         fun findKnob(on: Boolean)
+        fun drink(c: Counter, delta: Int)
         fun restart()
         fun update(install: Boolean)
         fun stations(list: List<Station>)
@@ -119,6 +123,7 @@ class Screen(private val c: Context, private val actions: Actions) {
     private var beeping = false
     private var sure: String? = null // the button that has been pressed once and wants to be pressed again
     private var chatsShown = CHATS
+    private var charted = Counter.WATER
     private var touching = false
 
     /** A password or a key can be typed on what is being shown. */
@@ -153,7 +158,7 @@ class Screen(private val c: Context, private val actions: Actions) {
             KNOB -> state.state?.let { it.network to it.version }
             else -> null
         }
-        val now = listOf(tab, state.copy(state = null), figures, waiting.toSet(), newWifi, newKey, editing, badStation, beeping, sure, chatsShown)
+        val now = listOf(tab, state.copy(state = null), figures, waiting.toSet(), newWifi, newKey, editing, badStation, beeping, sure, chatsShown, charted)
         if (now == drawn) return
         val sameTab = (drawn as? List<*>)?.first() == tab
         val y = scroll.scrollY
@@ -358,6 +363,59 @@ class Screen(private val c: Context, private val actions: Actions) {
     }
 
     private fun health() {
+        title(t.today)
+        val week = s.week
+        val why = when {
+            !ready -> t.connectFirst
+            s.knob?.let { it.protocol < 3 } == true -> t.oldKnob
+            week == null -> t.noDate
+            else -> null
+        }
+        if (why != null) body(why, DIM)
+        else if (week != null) drinks(week)
+        title(t.body)
+        body()
+    }
+
+    private fun drinks(week: Week) {
+        for (counter in Counter.entries) {
+            if (counter.setting == null) continue
+            val name = t.counters[counter.ordinal]
+            page.addView(LinearLayout(c).apply {
+                minimumHeight = dp(52)
+                gravity = Gravity.CENTER_VERTICAL
+                addView(text(name, 16f, MAIN), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(small("[-]", "$name, ${t.less}") { actions.drink(counter, -1) })
+                addView(text("${week.of(counter).last()}", 20f, BRIGHT).apply {
+                    gravity = Gravity.CENTER
+                    minWidth = dp(44)
+                })
+                addView(small("[+]", "$name, ${t.more}") { actions.drink(counter, 1) })
+            }, wide(0))
+        }
+        title(t.lastDays)
+        val counts = week.of(charted)
+        choice(t.show, t.counters[charted.ordinal]) { again { charted = Counter.entries[(charted.ordinal + 1) % Counter.entries.size] } }
+        val top = maxOf(1, counts.max())
+        page.addView(LinearLayout(c).apply {
+            gravity = Gravity.BOTTOM
+            week.days.forEachIndexed { i, day ->
+                val n = counts[i]
+                addView(column().apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    addView(text(if (n >= 1000) "%.1fk".format(n / 1000.0) else if (n > 0) "$n" else "", 12f, BRIGHT).apply { gravity = Gravity.CENTER })
+                    addView(View(c).apply { setBackgroundColor(if (i == 6) BRIGHT else MAIN) },
+                        LinearLayout.LayoutParams(dp(28), dp(2 + 88 * n / top)))
+                    addView(text(t.weekdays[day.date.dayOfWeek.value % 7], 12f, DIM).apply { gravity = Gravity.CENTER })
+                    contentDescription = t.weekdays[day.date.dayOfWeek.value % 7] + ", $n"
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+        }, wide(8, 8))
+        row(t.total, "%,d".format(counts.sum()))
+        row(t.perDay, if (charted == Counter.STEPS) "%,d".format(counts.sum() / 7) else "%.1f".format(counts.sum() / 7.0))
+    }
+
+    private fun body() {
         if (!s.healthSupported) return body(t.healthOld)
         val h = s.health
         if (s.healthAllowed) {

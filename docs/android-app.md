@@ -19,6 +19,7 @@ The app is called **Knob Manager** (`app.knobmanager`): a neutral name for Googl
 | Wi-Fi | Name and password of a network, the same way. Once it works, the app says so and offers another one |
 | State and controls | STATS: battery, memory, card, signal and uptime of the knob; brightness, TV effect, theme, lights, language and restart from the phone |
 | Do not disturb | Hours in which notices go straight to the knob's HISTORY. Calls still show |
+| Drinks | Water, coffee and beer of today, changed on either side, and a chart of 7 days |
 | AI chats | What was said on the knob, kept on the phone only |
 | Radio | Play the knob's stations, and change the list |
 | Find | The knob makes the phone ring; the phone makes the knob beep |
@@ -124,8 +125,9 @@ A message is cut into pieces that fit the connection. Each piece is one byte, th
 | 7 STATIONS | 1 a line per station: name, tab, detail, tab, address; 2 which one plays, -1 for none |
 | 8 CHAT | 1 number, 2 seconds since 1970, 3 question, 4 answer |
 | 9 UPDATE | 1 phase (idle, checking, latest, available, downloading, installing, restarting, failed), 2 percent, 3 version |
+| 10 WEEK | 1 seven days ending today as `day,water,coffee,beer,steps` separated by `;`, empty while the day is not known |
 
-Messages 5 to 9 of the knob, and 11 and 12 of the phone, are of protocol 2 (version 0.2).
+Messages 5 to 9 of the knob, and 11 and 12 of the phone, are of protocol 2 (version 0.2). WEEK and the drinks are of protocol 3 (version 0.3).
 
 | Setting | Value |
 |---|---|
@@ -138,6 +140,7 @@ Messages 5 to 9 of the knob, and 11 and 12 of the phone, are of protocol 2 (vers
 | `language` | `0` English, `1` Spanish |
 | `quiet` | `on,from,to`, in minutes of the day |
 | `stations` | the same lines as STATIONS, 8 at most, `http://` only; empty brings the original ones back |
+| `water`, `coffee`, `beer` | -20 to 20, added to the count of today |
 | `play` | position of a station, -1 to stop |
 | `find` | `1` beeps for 15 seconds, `0` stops |
 | `restart` | `1` |

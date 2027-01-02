@@ -25,6 +25,7 @@ constexpr uint32_t kSaveDelayMs = 3000;  // saved once the user stops touching i
 HealthLog g_log;
 int g_day = 0;  // today; 0 while the time is unknown
 bool g_dirty = false;
+uint32_t g_version = 0;  // of what is shown
 uint32_t g_changed_ms = 0;
 int g_sel = HEALTH_WATER;  // drink the knob changes
 int g_chart = HEALTH_WATER;
@@ -67,6 +68,7 @@ void refresh_body() {
 }
 
 void refresh() {
+    ++g_version;
     refresh_body();
     for (int i = 0; i < HEALTH_ITEMS; ++i) {
         const HealthItem item = static_cast<HealthItem>(i);
@@ -114,7 +116,6 @@ void change(int item, int delta) {
         shell_toast(tr(Txt::NoClock), tr(Txt::NoClockHint), 3000);
         return;
     }
-    g_sel = item;
     g_log.add(g_day, static_cast<HealthItem>(item), delta);
     g_dirty = true;
     g_changed_ms = millis();
@@ -143,7 +144,7 @@ void take_steps() {
     refresh();
 }
 
-void on_today_knob(int steps) { change(g_sel, steps); }
+void on_today_knob(int steps) { change(g_sel, steps); }  // the phone also changes them, without moving the selection
 
 void on_today_tap(lv_obj_t* obj) {
     if (obj == g_row[HEALTH_STEPS]) {
@@ -160,6 +161,7 @@ void on_today_tap(lv_obj_t* obj) {
     for (int i = 0; i < HEALTH_STEPS; ++i) {
         if (obj == g_plus[i] || obj == g_minus[i]) {
             haptics_tick();
+            g_sel = i;
             change(i, obj == g_plus[i] ? 1 : -1);
         } else if (obj == g_row[i]) {
             g_sel = i;
@@ -202,6 +204,10 @@ lv_obj_t* make_key(lv_obj_t* row, int x, const char* symbol) {
 }
 
 }  // namespace
+
+void health_view_add(HealthItem item, int delta) { change(item, delta); }
+uint32_t health_view_changes() { return g_version; }
+std::string health_view_week() { return g_day ? g_log.week_text(g_day) : ""; }
 
 void health_view_save() {
     if (!g_dirty) return;

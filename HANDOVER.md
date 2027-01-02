@@ -4,33 +4,27 @@ Read this first when resuming work. Keep it short: update "Where we are" and "Ne
 
 *Last updated: 2027-01-02.*
 
-## Version 0.2 of the app and the knob: start here
+## The app and the knob: start here
 
-**Knob Manager works on the user's phone.** Version 0.1 is in an internal test on Google Play (developer RNGO Studios, identity verified) and was installed from there on 2027-01-02. It connected, came back by itself after losing the signal, and brought health, weather, settings and a test notice. Steps now come from Health Connect, and agree with the phone.
+**Knob Manager works on the user's phone.** It comes from an internal test on Google Play (developer RNGO Studios, identity verified). 0.1 was installed on 2027-01-02 and connected, came back by itself after losing the signal, and brought health, weather, settings and a test notice. 0.2 was installed the same night. What each page does: [android-app.md](docs/android-app.md).
 
-After that test the user asked for version 0.2. It is written and described in [android-app.md](docs/android-app.md):
+**0.3 is written** (app version code 3, knob protocol 3): water, coffee and beer are counted on the phone and on the knob, with the chart of 7 days on both.
 
-- KNOB says when the knob is online and on which network, and offers another one. WEATHER shows the last forecast while the new one arrives. AI says it is ready and shows the chats.
-- STATS replaces ALERTS: figures and controls of the knob, notices and Do not disturb.
-- RADIO edits the stations. Pages change with a finger moving sideways.
-- Phone and knob find each other. STAT › SYSTEM › FIND PHONE is new on the knob.
-- The knob can update itself over Wi-Fi, with signed firmware.
-
-**Checked on the board,** with messages sent over USB as the app sends them: brightness, TV effect, theme, lights, language, wrong values ignored, a notice during Do not disturb, five stations in two pages, playing one, going back to the original ones, the beep. 254 native tests and 52 of the app pass.
+**Checked on the board,** with messages sent over USB as the app sends them: brightness, TV effect, theme, lights, language, wrong values ignored, a notice during Do not disturb, five stations in two pages, playing one, going back to the original ones, the beep, and the drinks. 255 native tests and 54 of the app pass.
 
 **Not checked:**
 
-- **The update itself has never been installed on the board.** Windows' firewall keeps the knob from reading a server on the PC, and nothing has been published on GitHub. Before relying on it: a good one, one with a wrong signature, and one that does not start.
-- Everything new that needs 0.2 on the phone: the figures, the chats and both searches.
-- From 0.1, still to be tried by the user: a WhatsApp message, music, Google Maps and a call. After that Chronos can go, which would also free memory.
+- **Installing an update has never been tried on the board.** Windows' firewall keeps the knob from reading a server on the PC, and nothing has been published on GitHub (the knob asks and gets 404, as it should). Before relying on it: a good one, one with a wrong signature, and one that does not start.
+- By the user, on the phone: the figures, the chats and both searches of 0.2; a WhatsApp message, music, Google Maps and a call. After that Chronos can go, which would also free memory.
 
 **Next**
 
-1. The user uploads `knob-manager.aab` (version code 2) to the internal test, and tries it.
-2. With the user's permission, a GitHub release with `knob.bin` and `knob.txt` ([how](docs/android-app.md#updating-the-knob)), and the update test. To try it, load a build with a lower `kFirmwareVersion` by cable and let it update itself.
-3. For everyone on Google Play: privacy policy, store page, 512 px icon, data safety and health forms, and 12 testers for 14 days.
+1. Upload `knob-manager.aab` (version code 3) to the internal test.
+2. With the user's permission, a GitHub release with `knob.bin` and `knob.txt` ([how](docs/android-app.md#updating-the-knob)), and the update test: load 0.2 by cable and let it update itself to 0.3.
+3. **APPS, a new tab on the knob** asked for by the user on 2027-01-02: small apps added only if wanted, such as a file manager, an image viewer, a video player and, later, a mouse for the PC. How they are added is waiting for the user's choice.
+4. For everyone on Google Play: privacy policy, store page, 512 px icon, data safety and health forms, and 12 testers for 14 days.
 
-Internal memory is tighter than before: see Traps.
+Internal memory is tight: see Traps.
 
 ## Where we are
 

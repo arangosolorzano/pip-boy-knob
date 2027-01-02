@@ -22,6 +22,7 @@ import android.os.Looper
 import android.provider.Settings as System
 import android.view.View
 import android.view.WindowManager
+import app.knobmanager.core.Counter
 import app.knobmanager.core.Message
 import app.knobmanager.core.Quiet
 import app.knobmanager.core.Station
@@ -106,6 +107,7 @@ class MainActivity : Activity() {
         playing = Hub.playing,
         update = Hub.update,
         ringing = Ringer.ringing,
+        week = Hub.week,
         keepChats = settings.keepChats,
         chats = Chats.of(this).chats,
     )
@@ -131,6 +133,7 @@ class MainActivity : Activity() {
         }
 
         override fun findKnob(on: Boolean) = Hub.set("find", if (on) "1" else "0")
+        override fun drink(c: Counter, delta: Int) = Hub.drink(c, delta)
         override fun restart() = Hub.set("restart", "1")
         override fun update(install: Boolean) = Hub.set("update", if (install) "install" else "check")
         override fun stations(list: List<Station>) = Hub.setStations(list)

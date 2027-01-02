@@ -10,6 +10,8 @@ bool app_control_setting(const std::string& name, const std::string& value, bool
 AppMessage app_control_state();
 AppMessage app_control_stations();
 AppMessage app_control_update();
+AppMessage app_control_week();    // drinks and steps of 7 days
+uint32_t app_control_week_changes();
 uint32_t app_control_changes();  // grows when something of the above changes, so that the app hears of it
 
 bool quiet_hours_now();  // notices only go to the history

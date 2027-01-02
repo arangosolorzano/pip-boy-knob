@@ -13,7 +13,7 @@
 constexpr const char* kAppService = "50697042-6f79-4b6e-6f62-000000000001";
 constexpr const char* kAppRx = "50697042-6f79-4b6e-6f62-000000000002";
 constexpr const char* kAppTx = "50697042-6f79-4b6e-6f62-000000000003";
-constexpr int kAppProtocol = 2;
+constexpr int kAppProtocol = 3;
 constexpr size_t kAppMaxMessage = 4096;
 constexpr size_t kAppMaxPiece = 512;
 
@@ -21,7 +21,7 @@ enum AppToKnob : uint8_t {
     APP_HELLO = 1, APP_TIME, APP_ALERT, APP_CALL_OVER, APP_MUSIC, APP_ROUTE, APP_WEATHER, APP_PLACE, APP_HEALTH, APP_SETTING,
     APP_ASK, APP_CHAT_KEPT
 };
-enum KnobToApp : uint8_t { KNOB_STATUS = 1, KNOB_KEY, KNOB_VOLUME, KNOB_RESULT, KNOB_FIND, KNOB_STATE, KNOB_STATIONS, KNOB_CHAT, KNOB_UPDATE };
+enum KnobToApp : uint8_t { KNOB_STATUS = 1, KNOB_KEY, KNOB_VOLUME, KNOB_RESULT, KNOB_FIND, KNOB_STATE, KNOB_STATIONS, KNOB_CHAT, KNOB_UPDATE, KNOB_WEEK };
 
 class AppMessage {
 public:

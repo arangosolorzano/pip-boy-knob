@@ -28,11 +28,11 @@ All images are real screenshots taken from the device over USB.
 | Tab | What it does |
 |---|---|
 | **STAT** | Status of every part of the board, with microphone and sound tests; load, memory, temperature and network of your PC |
-| **HEALTH** | Water, coffee and beer counters, and optionally your steps from [Google Health](docs/steps.md), with a chart of the last 7 days |
+| **HEALTH** | Water, coffee and beer counters, and your steps from the phone or from [Google Health](docs/steps.md), with a chart of the last 7 days; distance, energy, heart rate and sleep from the phone |
 | **WEATHER** | Large clock, today's weather and forecast, over Wi-Fi from [Open-Meteo](https://open-meteo.com/) |
 | **ALERTS** | History of phone notifications, including reminders when they go off |
 | **MAP** | Turn-by-turn directions from Google Maps on the phone |
-| **RADIO** | Phone music with title, media keys and volume; and three internet stations over Wi-Fi, through the speaker or the headphone output |
+| **RADIO** | Phone music with title, media keys and volume; and up to eight internet stations over Wi-Fi, three of them already there, through the speaker or the headphone output |
 | **AI** | Ask Gemini out loud, over Wi-Fi and without a PC. It answers with a voice and with [text you can scroll](#talking-with-the-ai) |
 
 It also has:
@@ -42,9 +42,24 @@ It also has:
 - English and Spanish interface, English by default.
 - PC mode over USB or Bluetooth: the knob becomes a volume and media remote for the computer. Over Bluetooth the phone stays connected too.
 - Bluetooth pairing protected by a 6-digit code shown on the knob.
+- Updates over Wi-Fi, started from the app and accepted only with our signature. No version has been published yet.
 - Wi-Fi setup on the knob (STAT › SYSTEM › WI-FI: network list and on-screen keyboard), over the USB cable or from the SD card, and automatic time.
 
 **Not working yet:** MAP needs the phone, because the board has no GPS.
+
+### On the phone
+
+**Knob Manager**, our Android app, shows and changes the knob from the phone:
+
+<img src="docs/images/app.png" alt="The six pages of Knob Manager with example data" width="860">
+
+- Battery, memory, signal and the other figures of the knob; brightness, theme, lights and language.
+- Water, coffee and beer, counted on either side.
+- Notifications with a switch per app, and hours without them.
+- The radio stations, the AI chats, the Wi-Fi network and the AI key.
+- The phone rings from the knob, and the knob beeps from the phone.
+
+It is in an internal test on Google Play, so for now [you have to build it](docs/android-app.md).
 
 ## Controls
 
@@ -109,15 +124,13 @@ python tools/setup_knob.py
 
 You can also copy the files in [docs/templates](docs/templates) to `/pipboy/config/` on the SD card and fill them in. Only 2.4 GHz networks work.
 
-**4. Connect the phone.** Install the [Chronos](https://chronos.ke/) app on Android, look for `PIPBOY-KNOB` and type the code shown on the knob.
-
-Knob Manager, an Android app of our own to replace Chronos and to bring the steps without a Google Cloud project, is in [android](android). It works on a phone and is in an internal test on Google Play, so for now you have to build it yourself. It also shows and changes the knob's settings, keeps the AI chats, edits the radio stations and finds a lost phone or knob. See [what it does and how to build it](docs/android-app.md).
+**4. Connect the phone.** [Build and install Knob Manager](docs/android-app.md#build-and-install), open it and type the code shown on the knob. Without building anything, the [Chronos](https://chronos.ke/) app also brings notifications, music and directions: look for `PIPBOY-KNOB` in it.
 
 **5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. To have it always, without a window, open `pc/Start with Windows.bat` once; `Do not start with Windows.bat` undoes it. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
 
 **6. Set up the AI (optional).** Get a free [Gemini key](https://aistudio.google.com/apikey). On the knob open AI, tap SET UP and scan the QR with a phone on the same Wi-Fi, or open the address on a computer. Later, change the key from STAT › SYSTEM › AI. See [Privacy](#privacy) for what happens with the key and with what you say.
 
-**7. Show your steps (optional).** Everything else works without this. The knob can ask Google Health for them over Wi-Fi, without the phone nearby. For now you need a Google account and a free Google Cloud project of your own, which takes a while: follow [the guide](docs/steps.md).
+**7. Show your steps without the app (optional).** Knob Manager brings them from Health Connect, with nothing to set up. Without it, the knob can ask Google Health for them over Wi-Fi, without the phone nearby. For that you need a Google account and a free Google Cloud project of your own, which takes a while: follow [the guide](docs/steps.md).
 
 ### Tests
 
@@ -135,10 +148,12 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 
 - Phone data is only accepted after pairing with the code.
 - The PC's figures are sent unencrypted, and only inside the local network.
-- What you ask the AI, as sound, goes to Google over an encrypted connection. With a free key, Google may use it to improve its products. The conversation is not saved on the knob.
+- What you ask the AI, as sound, goes to Google over an encrypted connection. With a free key, Google may use it to improve its products. The knob keeps the last chats in memory until the app has them or it is switched off; the app keeps them only on the phone, and can delete them or not keep them.
 - The knob can only read your Google Health activity, not change it. It asks for the daily steps and nothing else. They stay on the knob, and SETTINGS › RESET does not erase them, like the other HEALTH counters.
 - The Google permission for the steps is kept in the knob **unencrypted**. RESET erases it from the knob; you can also withdraw it in [your Google account](https://myaccount.google.com/connections).
 - The AI key is kept in the knob **unencrypted**, like the Wi-Fi passwords. SETTINGS › RESET erases both.
+- The figures and notices of the app go only to the knob. For the forecast, the place goes to Open-Meteo rounded to about 1 km.
+- To look for an update, the knob asks GitHub for the latest release, only when you tap the button.
 - Notification texts never go to the serial log. The history lives in memory and is lost on power-off.
 - After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
 

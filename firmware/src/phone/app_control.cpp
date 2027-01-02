@@ -19,6 +19,7 @@
 #include "net/update_client.h"
 #include "net/wifi_manager.h"
 #include "quiet_hours.h"
+#include "ui/health_view.h"
 #include "ui/shell.h"
 
 namespace {
@@ -27,7 +28,9 @@ struct Request {
     std::string name;
     int value;
 };
-std::mutex g_mutex;  // protects the three below
+std::mutex g_mutex;  // protects the four below
+std::string g_week;
+std::atomic<uint32_t> g_week_changes{0};
 std::deque<Request> g_requests;
 UiPrefs g_prefs;
 QuietHours g_quiet;
@@ -39,6 +42,7 @@ constexpr struct {
     const char* name;
     int min, max;
 } kForScreen[] = {{"brightness", 5, 100}, {"crt", 0, 128}, {"theme", 0, 1}, {"lights", 0, 3}, {"language", 0, 1},
+                  {"water", -20, 20}, {"coffee", -20, 20}, {"beer", -20, 20},  // added to the ones of today
                   {"play", -1, kMaxStations - 1}, {"find", 0, 1}, {"restart", 1, 1}};
 
 bool save_quiet(const QuietHours& q) {
@@ -59,6 +63,9 @@ void apply(const Request& r) {
     else if (r.name == "theme") u.theme = r.value ? Theme::Amber : Theme::Green;
     else if (r.name == "lights") u.lights = static_cast<LedMode>(r.value);
     else if (r.name == "language") u.lang = static_cast<Lang>(r.value);
+    else if (r.name == "water") return health_view_add(HEALTH_WATER, r.value);
+    else if (r.name == "coffee") return health_view_add(HEALTH_COFFEE, r.value);
+    else if (r.name == "beer") return health_view_add(HEALTH_BEER, r.value);
     else if (r.name == "play") return r.value < 0 ? radio_stop() : radio_play(r.value);
     else if (r.name == "find") {
         if (!r.value) {
@@ -113,6 +120,17 @@ void on_timer(lv_timer_t*) {
     g_prefs = now;
     lock.unlock();
     if (!same) ++g_changes;
+    static uint32_t seen = 0;
+    if (seen != health_view_changes()) {
+        seen = health_view_changes();
+        std::string week = health_view_week();
+        lock.lock();
+        if (week != g_week) {
+            g_week = std::move(week);
+            ++g_week_changes;
+        }
+        lock.unlock();
+    }
     show_update();
 }
 
@@ -194,6 +212,13 @@ AppMessage app_control_stations() {
 AppMessage app_control_update() {
     return AppMessage(KNOB_UPDATE).put(1, static_cast<int>(update_phase())).put(2, update_percent()).put(3, update_version());
 }
+
+AppMessage app_control_week() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return AppMessage(KNOB_WEEK).put(1, g_week);
+}
+
+uint32_t app_control_week_changes() { return g_week_changes; }
 
 uint32_t app_control_changes() { return g_changes; }
 

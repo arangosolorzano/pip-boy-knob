@@ -106,6 +106,17 @@ void test_request_covers_whole_days() {
         R"({"range":{"start":{"date":{"year":2026,"month":12,"day":20},"time":{"hours":0}},"end":{"date":{"year":2027,"month":1,"day":3},"time":{"hours":0}}},"windowSizeDays":1})",
         steps_request(day_number(2027, 1, 2), 14).c_str());  // the end is not included
 }
+void test_week_for_the_phone() {
+    HealthLog log;
+    log.set(20000, HEALTH_WATER, 3);
+    log.set(20000, HEALTH_STEPS, 6205);
+    log.set(19994, HEALTH_BEER, 1);
+    log.set(19993, HEALTH_BEER, 9);  // the week before
+    TEST_ASSERT_EQUAL_STRING(
+        "19994,0,0,1,0;19995,0,0,0,0;19996,0,0,0,0;19997,0,0,0,0;19998,0,0,0,0;19999,0,0,0,0;20000,3,0,0,6205",
+        log.week_text(20000).c_str());
+}
+
 void test_daily_steps() {
     const auto d = parse(R"({"rollupDataPoints":[
         {"civilStartTime":{"date":{"year":2026,"month":12,"day":23},"time":{}},"civilEndTime":{"date":{"year":2026,"month":12,"day":24},"time":{}},"steps":{"countSum":"3822"}},
@@ -142,6 +153,7 @@ int main() {
     RUN_TEST(test_token_form_encodes_every_value);
     RUN_TEST(test_access_token);
     RUN_TEST(test_request_covers_whole_days);
+    RUN_TEST(test_week_for_the_phone);
     RUN_TEST(test_daily_steps);
     RUN_TEST(test_strange_answers_give_no_steps);
     RUN_TEST(test_a_number_cut_short_is_not_taken);

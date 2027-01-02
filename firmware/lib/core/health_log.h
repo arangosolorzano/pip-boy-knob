@@ -18,6 +18,9 @@ public:
     int add(int day, HealthItem item, int delta);      // returns the new value
     int week_total(int last_day, HealthItem item) const;  // the 7 days ending on last_day
 
+    // For the phone: "day,water,coffee,beer,steps" of the 7 days ending on last_day, oldest first, separated by ";".
+    std::string week_text(int last_day) const;
+
     // One line per day: YYYY-MM-DD,water,coffee,beer,steps. Malformed lines are ignored.
     std::string serialize() const;
     void parse(const std::string& text);

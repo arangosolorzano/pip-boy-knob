@@ -3,6 +3,7 @@ package app.knobmanager
 import android.os.Handler
 import android.os.Looper
 import app.knobmanager.core.Chat
+import app.knobmanager.core.Counter
 import app.knobmanager.core.Forecast
 import app.knobmanager.core.FromKnob
 import app.knobmanager.core.Health
@@ -12,6 +13,7 @@ import app.knobmanager.core.Place
 import app.knobmanager.core.Station
 import app.knobmanager.core.ToKnob
 import app.knobmanager.core.Update
+import app.knobmanager.core.Week
 
 /**
  * Where the parts meet: the service puts the link here; notices, music, health and weather leave what they have; the
@@ -41,6 +43,17 @@ object Hub {
         private set
     var update: Update? = null
         private set
+
+    /** The drinks. Null if the knob has not said, or does not know what day it is. */
+    var week: Week? = null
+        private set
+    private var drinksSent = 0 // without an answer yet: until then the knob speaks of the time before
+
+    fun drink(c: Counter, delta: Int) {
+        week = week?.add(c, delta) ?: return
+        drinksSent++
+        set(c.setting ?: return, "$delta")
+    }
 
     /** Result of the last setting sent, by name. Absent while waiting. */
     val results = mutableMapOf<String, Boolean>()
@@ -138,6 +151,8 @@ object Hub {
         stations = null
         playing = -1
         update = null
+        week = null
+        drinksSent = 0
     }
 
     fun received(m: Message) {
@@ -151,7 +166,11 @@ object Hub {
             )
             FromKnob.KEY -> onKey?.invoke(m.text(1))
             FromKnob.VOLUME -> onVolume?.invoke(m.number(1)?.toInt()?.coerceIn(-15, 15) ?: 0)
-            FromKnob.RESULT -> results[m.text(1)] = m.number(2) == 1L
+            FromKnob.RESULT -> {
+                results[m.text(1)] = m.number(2) == 1L
+                if (Counter.entries.any { it.setting == m.text(1) } && drinksSent > 0) drinksSent--
+            }
+            FromKnob.WEEK -> if (drinksSent == 0) week = Week.parse(m.text(1))
             FromKnob.FIND -> onFind?.invoke(m.number(1) == 1L)
             FromKnob.STATE -> knobState = KnobState.parse(m) ?: knobState
             FromKnob.STATIONS -> {

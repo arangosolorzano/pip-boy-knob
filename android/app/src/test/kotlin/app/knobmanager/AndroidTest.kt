@@ -22,6 +22,7 @@ import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
 import app.knobmanager.core.Chat
+import app.knobmanager.core.Counter
 import app.knobmanager.core.Forecast
 import app.knobmanager.core.FromKnob
 import app.knobmanager.core.Health
@@ -34,6 +35,7 @@ import app.knobmanager.core.Receiver
 import app.knobmanager.core.Station
 import app.knobmanager.core.ToKnob
 import app.knobmanager.core.Update
+import app.knobmanager.core.Week
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -86,6 +88,7 @@ class AndroidTest {
         override fun quiet(q: Quiet) { asked += "quiet ${q.text()}" }
         override fun pickQuiet(start: Boolean) { asked += "pick $start" }
         override fun findKnob(on: Boolean) { asked += "find $on" }
+        override fun drink(c: Counter, delta: Int) { asked += "$c $delta" }
         override fun restart() { asked += "restart" }
         override fun update(install: Boolean) { asked += "update $install" }
         override fun stations(list: List<Station>) { asked += "stations " + list.joinToString { it.name } }
@@ -97,7 +100,7 @@ class AndroidTest {
 
     private val today: LocalDate = LocalDate.of(2026, 12, 28)
     private val full = Screen.State(
-        link = KnobLink.State.READY, paired = true, knob = Hub.Knob(94, onUsb = false, wifi = true, aiKey = false),
+        link = KnobLink.State.READY, paired = true, knob = Hub.Knob(94, onUsb = false, wifi = true, aiKey = false, protocol = 3),
         bluetooth = true, notices = true,
         apps = listOf(Screen.App("a.mail", "Mail", true), Screen.App("a.chat", "Chat", false)),
         healthAllowed = true, backgroundMissing = true,
@@ -107,6 +110,7 @@ class AndroidTest {
             "0.2", 192, 26, 300, 7900, 8192, 2290, 6144, 120, 480, "Vault", -58, false, 80, 32, true, 2, 0, Quiet(true),
         ),
         stations = listOf(Station("SOUNDS OF 40", "128 K", "http://a.example/1"), Station("JAZZ", "", "http://a.example/2")),
+        week = Week(List(7) { Week.Day(today.minusDays(6L - it), listOf(3 + it % 4, it % 3, it / 6, 5200 + it * 507)) }),
         playing = 1, update = Update(Update.Phase.AVAILABLE, 0, "0.3"),
         chats = listOf(Chat(1_798_900_000, "How far is the Moon?", "About 384,000 km on average.")),
         forecast = Forecast(List(7) { Forecast.Day(it, it, 21 + it, 25 + it, 14 + it) }),
@@ -255,6 +259,33 @@ class AndroidTest {
         assertEquals(listOf("theme false", "lights 3", "language 1", "quiet 0,1320,420", "pick true", "restart"), did())
     }
 
+    @Test fun `drinks are counted from the phone`() {
+        val s = open(Screen.HEALTH)
+        s.tap("[+]"); s.tap("[-]"); s.tap("Show")
+        assertTrue("[Coffee]" in s.texts())
+        assertEquals(listOf("WATER 1", "WATER -1"), did())
+        s.show(full.copy(knob = full.knob!!.copy(protocol = 2), week = null))
+        assertTrue("This needs a newer version of the knob's software." in s.texts())
+    }
+
+    @Test fun `quick taps are not undone by what the knob said before`() {
+        Hub.link = null
+        fun week(water: Int) = Message(FromKnob.WEEK).put(1, (1L..7L).joinToString(";") { "$it,$water,0,0,10" })
+        fun water() = Hub.week!!.of(Counter.WATER).last()
+        Hub.received(week(2))
+        Hub.drink(Counter.WATER, 1)
+        Hub.drink(Counter.WATER, 1)
+        assertEquals(4, water())
+        Hub.received(Message(FromKnob.RESULT).put(1, "water").put(2, 1L))
+        Hub.received(week(3))
+        assertEquals(4, water())
+        Hub.received(Message(FromKnob.RESULT).put(1, "water").put(2, 1L))
+        Hub.received(week(4))
+        assertEquals(4, water())
+        Hub.received(Message(FromKnob.WEEK).put(1, ""))
+        assertNull(Hub.week)
+    }
+
     @Test fun `it beeps, and updates when there is something new`() {
         val s = open(Screen.KNOB)
         s.tap("MAKE IT BEEP"); s.tap("STOP"); s.tap("INSTALL")
@@ -279,7 +310,7 @@ class AndroidTest {
 
     @Test fun `a knob with the first version is told so`() {
         val s = open(Screen.STATS, full.copy(knob = full.knob!!.copy(protocol = 1), state = null, stations = null))
-        assertTrue("This needs version 0.2 of the knob's software." in s.texts())
+        assertTrue("This needs a newer version of the knob's software." in s.texts())
     }
 
     private fun Screen.touch(vararg at: Pair<Float, Float>) {
