@@ -302,7 +302,7 @@ public:
         with_roles([&] {
             known_phone = id == known_phone_;
             known_pc = id == known_pc_;
-            is_phone = roles_.paired(info.getConnHandle(), known_phone, known_pc);
+            is_phone = roles_.paired(info.getConnHandle(), known_phone, known_pc, !known_phone_.empty());
         });
         Serial.printf("[ble] paired: known phone=%d pc=%d\n", known_phone, known_pc);
         if (is_phone) phone_arrived(info);

@@ -155,6 +155,10 @@ Use different build folders for tests and firmware (`PLATFORMIO_BUILD_DIR`) to a
 - The figures and notices of the app go only to the knob. For the forecast, the place goes to Open-Meteo rounded to about 1 km.
 - To look for an update, the knob asks GitHub for the latest release, only when you tap the button.
 - Notification texts never go to the serial log. The history lives in memory and is lost on power-off.
+- A PC paired for the media remote can only receive volume and media keys. It cannot type, and it cannot take the place of the phone.
+- **The USB cable is trusted.** Any program on the computer it is plugged into can take screenshots of the knob and change its settings. Plug it only into computers you trust.
+- The page that takes the AI key (AI › SET UP) is not encrypted: use it on your own Wi-Fi, or send the key from the app, which is.
+- Before giving the knob away, use SETTINGS › RESET.
 - After the setup wizard, Wi-Fi passwords are removed from the SD card and kept in the knob's internal memory, **unencrypted**. Anyone with physical access to the board could read them.
 
 ## Project layout

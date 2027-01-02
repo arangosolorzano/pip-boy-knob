@@ -11,8 +11,10 @@ public:
 
     void connected(uint16_t handle, uint32_t now_ms);
     void disconnected(uint16_t handle);
+    // phone_exists: the knob has a phone, which may be away. Then a known PC can never take its place, so that no
+    // program there can read what is for the phone or change the knob.
     // True if it has just become the phone. A known PC counts as using the remote: it does not subscribe again.
-    bool paired(uint16_t handle, bool known_phone, bool known_pc = false);
+    bool paired(uint16_t handle, bool known_phone, bool known_pc = false, bool phone_exists = false);
     bool uses_chronos(uint16_t handle);              // same
     void uses_hid(uint16_t handle, bool on);
 
@@ -26,7 +28,7 @@ private:
     struct Peer {
         uint16_t handle = kNone;
         uint32_t since_ms = 0;
-        bool paired = false, chronos = false, hid = false, known_phone = false;
+        bool paired = false, chronos = false, hid = false, known_phone = false, only_pc = false;
     };
     static constexpr int kMax = 4;
     Peer* find(uint16_t handle);

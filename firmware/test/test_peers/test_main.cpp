@@ -60,6 +60,18 @@ void test_known_pc_needs_no_new_subscription() {
     TEST_ASSERT_EQUAL(kNone, r.pc());
     TEST_ASSERT_EQUAL(1, r.phone());
 }
+void test_a_known_pc_cannot_pass_for_the_phone() {
+    PeerRoles r;
+    r.connected(1, 0);
+    r.paired(1, false, true, true);  // the phone is another device, and is away
+    TEST_ASSERT_FALSE(r.uses_chronos(1));
+    TEST_ASSERT_EQUAL(PeerRoles::kNone, r.phone());
+    TEST_ASSERT_EQUAL(1, r.pc());  // it is still the PC
+    r.connected(2, 0);
+    r.paired(2, true, false, true);
+    TEST_ASSERT_TRUE(r.uses_chronos(2));
+}
+
 void test_disconnecting_frees_the_role() {
     PeerRoles r;
     r.connected(1, 0);
@@ -98,6 +110,7 @@ int main() {
     RUN_TEST(test_unpaired_pc_gets_nothing);
     RUN_TEST(test_phone_is_never_a_pc);
     RUN_TEST(test_known_pc_needs_no_new_subscription);
+    RUN_TEST(test_a_known_pc_cannot_pass_for_the_phone);
     RUN_TEST(test_disconnecting_frees_the_role);
     RUN_TEST(test_expires_only_without_pairing);
     RUN_TEST(test_unknown_handle_is_ignored);

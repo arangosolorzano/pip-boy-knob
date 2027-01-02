@@ -29,18 +29,19 @@ void PeerRoles::disconnected(uint16_t handle) {
     if (phone_ == handle) phone_ = kNone;
 }
 
-bool PeerRoles::paired(uint16_t handle, bool known_phone, bool known_pc) {
+bool PeerRoles::paired(uint16_t handle, bool known_phone, bool known_pc, bool phone_exists) {
     Peer* p = find(handle);
     if (!p) return false;
     p->paired = true;
     p->known_phone = known_phone;
     if (known_pc) p->hid = true;
+    p->only_pc = known_pc && !known_phone && phone_exists;
     return promote(*p);
 }
 
 bool PeerRoles::uses_chronos(uint16_t handle) {
     Peer* p = find(handle);
-    if (!p) return false;
+    if (!p || p->only_pc) return false;
     p->chronos = true;
     return promote(*p);
 }

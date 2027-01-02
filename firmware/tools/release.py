@@ -25,6 +25,9 @@ def main():
         sys.exit("that is not a firmware")
     if len(sys.argv) == 4 and version.encode() + b"\0" not in data:
         sys.exit(f"that firmware is not version {version}: build it again")
+    user = pathlib.Path.home().name.encode()
+    if re.search(rb"[\\/]" + re.escape(user) + rb"[\\/]", data):
+        sys.exit("that firmware has the name of your user folder inside")
     sha = hashlib.sha256(data).hexdigest()
     text = f"pip-boy-knob {version} {len(data)} {sha}".encode()
     signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)], input=text, capture_output=True, check=True).stdout
