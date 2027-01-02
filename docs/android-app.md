@@ -82,7 +82,7 @@ Attach `knob.bin` and `knob.txt` to the release. To try one before publishing it
 
 - **Tested:** the messages on both sides, with the same bytes; the pages, drawn on a PC with the classes of Android 16; the knob, with messages sent over USB as if they came from the app; the Bluetooth service, seen from a PC.
 - **Seen on a real phone** (Android 16, version 0.1, 2027-01-02): installation from Google Play, the connection and its return after a loss, Health Connect, weather, settings and a test notice.
-- **Not tested:** real notices, calls, music and the Google Maps notification; what is new in version 0.2; and installing an update over Wi-Fi.
+- **Not tested:** real notices, calls, music and the Google Maps notification; and what is new since version 0.2.
 - **Known limit:** if Android stops our app while Chronos keeps the Bluetooth connection open, the knob goes on ignoring Chronos until it reconnects.
 
 ## Approaches

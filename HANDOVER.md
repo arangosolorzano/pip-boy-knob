@@ -10,18 +10,22 @@ Read this first when resuming work. Keep it short: update "Where we are" and "Ne
 
 **0.3 is written** (app version code 3, knob protocol 3): water, coffee and beer are counted on the phone and on the knob, with the chart of 7 days on both.
 
-**Checked on the board,** with messages sent over USB as the app sends them: brightness, TV effect, theme, lights, language, wrong values ignored, a notice during Do not disturb, five stations in two pages, playing one, going back to the original ones, the beep, and the drinks. 255 native tests and 54 of the app pass.
+**Checked on the board,** with messages sent over USB as the app sends them: brightness, TV effect, theme, lights, language, wrong values ignored, a notice during Do not disturb, five stations in two pages, playing one, going back to the original ones, the beep, and the drinks. 256 native tests and 54 of the app pass.
+
+**Updates over Wi-Fi work.** On 2027-01-02 firmware 0.3 was published as a GitHub release, and the board, loaded with 0.2, downloaded and installed it by itself. The same 0.2 with another public key refused it (`signature REFUSED`).
+
+**Security review of 2027-01-02.** Found and fixed: a paired PC could take the place of the absent phone (`only_pc` in [peer_roles.cpp](firmware/lib/core/peer_roles.cpp)); the firmware carried the folders of whoever built it ([private_paths.py](firmware/tools/private_paths.py)). Accepted and written in the README: the USB cable is trusted, and keys are stored unencrypted in the knob. No key was found in the public history.
 
 **Not checked:**
 
-- **Installing an update has never been tried on the board.** Windows' firewall keeps the knob from reading a server on the PC, and nothing has been published on GitHub (the knob asks and gets 404, as it should). Before relying on it: a good one, one with a wrong signature, and one that does not start.
+- A new firmware that does not start: going back to the previous one relies on the bootloader and has not been tried.
 - By the user, on the phone: the figures, the chats and both searches of 0.2; a WhatsApp message, music, Google Maps and a call. After that Chronos can go, which would also free memory.
 
 **Next**
 
 1. Upload `knob-manager.aab` (version code 3) to the internal test.
-2. With the user's permission, a GitHub release with `knob.bin` and `knob.txt` ([how](docs/android-app.md#updating-the-knob)), and the update test: load 0.2 by cable and let it update itself to 0.3.
-3. **APPS, a new tab on the knob** asked for by the user on 2027-01-02: small apps added only if wanted, such as a file manager, an image viewer, a video player and, later, a mouse for the PC. How they are added is waiting for the user's choice.
+2. One request of the user's last message is unclear: ask them before planning it.
+3. **APPS, a new tab on the knob** asked for by the user on 2027-01-02: small apps added only if wanted, such as a file manager, an image viewer, a video player and, later, a mouse for the PC. The user chose: they come inside the firmware and each one is switched on if wanted. Files and Images go first; then a video test to measure its speed (no normal MP4: the chip cannot decode it).
 4. For everyone on Google Play: privacy policy, store page, 512 px icon, data safety and health forms, and 12 testers for 14 days.
 
 Internal memory is tight: see Traps.

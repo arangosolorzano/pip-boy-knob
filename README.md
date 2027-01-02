@@ -42,7 +42,7 @@ It also has:
 - English and Spanish interface, English by default.
 - PC mode over USB or Bluetooth: the knob becomes a volume and media remote for the computer. Over Bluetooth the phone stays connected too.
 - Bluetooth pairing protected by a 6-digit code shown on the knob.
-- Updates over Wi-Fi, started from the app and accepted only with our signature. No version has been published yet.
+- Updates over Wi-Fi, started from the app and accepted only with our signature.
 - Wi-Fi setup on the knob (STAT › SYSTEM › WI-FI: network list and on-screen keyboard), over the USB cable or from the SD card, and automatic time.
 
 **Not working yet:** MAP needs the phone, because the board has no GPS.
