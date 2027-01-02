@@ -15,18 +15,25 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.TextView
+import app.knobmanager.core.Chat
 import app.knobmanager.core.Forecast
 import app.knobmanager.core.FromKnob
 import app.knobmanager.core.Health
+import app.knobmanager.core.KnobState
 import app.knobmanager.core.Link
 import app.knobmanager.core.Message
 import app.knobmanager.core.Place
+import app.knobmanager.core.Quiet
 import app.knobmanager.core.Receiver
+import app.knobmanager.core.Station
 import app.knobmanager.core.ToKnob
+import app.knobmanager.core.Update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -52,8 +59,12 @@ class AndroidTest {
     private val app: Context get() = RuntimeEnvironment.getApplication()
     private val asked = mutableListOf<String>()
 
+    // For the buttons that only change the page: it is drawn again, as the activity does.
+    private var current: Screen? = null
+    private var showing = Screen.State()
+
     private val actions = object : Screen.Actions {
-        override fun tabChanged() { asked += "tab" }
+        override fun changed() { asked += "changed"; current?.let { it.show(showing) } }
         override fun allowBluetooth() { asked += "bluetooth" }
         override fun pair() { asked += "pair" }
         override fun forget() { asked += "forget" }
@@ -67,6 +78,21 @@ class AndroidTest {
         override fun refreshHealth() { asked += "refresh" }
         override fun allowLocation() { asked += "location" }
         override fun getKey() { asked += "getKey" }
+        override fun brightness(v: Int) { asked += "brightness $v" }
+        override fun crt(v: Int) { asked += "crt $v" }
+        override fun theme(amber: Boolean) { asked += "theme $amber" }
+        override fun lights(v: Int) { asked += "lights $v" }
+        override fun language(v: Int) { asked += "language $v" }
+        override fun quiet(q: Quiet) { asked += "quiet ${q.text()}" }
+        override fun pickQuiet(start: Boolean) { asked += "pick $start" }
+        override fun findKnob(on: Boolean) { asked += "find $on" }
+        override fun restart() { asked += "restart" }
+        override fun update(install: Boolean) { asked += "update $install" }
+        override fun stations(list: List<Station>) { asked += "stations " + list.joinToString { it.name } }
+        override fun play(station: Int) { asked += "play $station" }
+        override fun stopRinging() { asked += "quiet phone" }
+        override fun keepChats(on: Boolean) { asked += "keep $on" }
+        override fun deleteChats() { asked += "delete" }
     }
 
     private val today: LocalDate = LocalDate.of(2026, 12, 28)
@@ -77,10 +103,25 @@ class AndroidTest {
         healthAllowed = true, backgroundMissing = true,
         health = Health(today, mapOf(today to 8240L), 6100, 1890, 71, 431), location = true,
         place = Place(40.0, -3.0, "Springfield"),
+        state = KnobState(
+            "0.2", 192, 26, 300, 7900, 8192, 2290, 6144, 120, 480, "Vault", -58, false, 80, 32, true, 2, 0, Quiet(true),
+        ),
+        stations = listOf(Station("SOUNDS OF 40", "128 K", "http://a.example/1"), Station("JAZZ", "", "http://a.example/2")),
+        playing = 1, update = Update(Update.Phase.AVAILABLE, 0, "0.3"),
+        chats = listOf(Chat(1_798_900_000, "How far is the Moon?", "About 384,000 km on average.")),
         forecast = Forecast(List(7) { Forecast.Day(it, it, 21 + it, 25 + it, 14 + it) }),
     )
 
-    private fun screen() = Screen(Robolectric.buildActivity(Activity::class.java).setup().get(), actions)
+    private fun screen() = Robolectric.buildActivity(Activity::class.java).setup().get()
+        .let { a -> Screen(a, actions).also { a.setContentView(it.root) } }
+    private fun open(tab: Int, state: Screen.State = full) = screen().also {
+        current = it
+        showing = state
+        it.tab = tab
+        it.show(state)
+        asked.clear()
+    }
+    private fun did() = asked.filter { it != "changed" }
     private fun all(v: View): List<View> =
         listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
     private fun Screen.texts() = all(root).filterIsInstance<TextView>().map { it.text.toString() }
@@ -112,7 +153,7 @@ class AndroidTest {
 
     @Test fun `pages with everything working`() {
         val s = screen()
-        for ((i, name) in listOf("knob", "alerts", "health", "weather", "ai").withIndex()) {
+        for ((i, name) in listOf("knob", "stats", "health", "weather", "radio", "ai").withIndex()) {
             s.tab = i
             s.show(full)
             shot(s, name)
@@ -122,7 +163,7 @@ class AndroidTest {
 
     @Test @Config(qualifiers = "es-w360dp-h780dp-xhdpi") fun `pages for the first time, in Spanish`() {
         val s = screen()
-        for ((i, name) in listOf("knob", "alerts", "health", "weather", "ai").withIndex()) {
+        for ((i, name) in listOf("knob", "stats", "health", "weather", "radio", "ai").withIndex()) {
             s.tab = i
             s.show(Screen.State())
             shot(s, "first-$name")
@@ -141,8 +182,7 @@ class AndroidTest {
     }
 
     @Test fun `a Wi-Fi password is sent once and not kept`() {
-        val s = screen()
-        s.show(full)
+        val s = open(Screen.KNOB, full.copy(knob = full.knob!!.copy(wifi = false)))
         val (name, word) = all(s.root).filterIsInstance<EditText>()
         name.setText("Vault ")
         word.setText(" secret ")
@@ -150,7 +190,7 @@ class AndroidTest {
         assertEquals(listOf("wifi Vault/ secret "), asked)
         assertEquals("", word.text.toString())
         assertTrue(s.texts().any { it.startsWith("Sent.") })
-        s.show(full.copy(results = mapOf("wifi" to false)))
+        s.show(full.copy(knob = full.knob!!.copy(wifi = false), results = mapOf("wifi" to false)))
         assertTrue(s.texts().any { it.startsWith("The knob could not connect") })
         assertFalse(s.texts().any { it.startsWith("Sent.") })
     }
@@ -173,11 +213,129 @@ class AndroidTest {
 
     @Test fun `each app has its switch`() {
         val s = screen()
-        s.tab = Screen.ALERTS
+        s.tab = Screen.STATS
         s.show(full)
         s.tap("Mail")
         s.tap("Chat")
         assertEquals(listOf("app a.mail false", "app a.chat true"), asked)
+    }
+
+    @Test fun `once the Wi-Fi works it only offers another one`() {
+        val s = open(Screen.KNOB)
+        assertTrue("Vault" in s.texts() && "THE KNOB IS ONLINE" in s.texts())
+        assertEquals(0, all(s.root).filterIsInstance<EditText>().size)
+        assertFalse(s.secret)
+        s.tap("USE ANOTHER WI-FI")
+        assertEquals(2, all(s.root).filterIsInstance<EditText>().size)
+        assertTrue(s.secret)
+        all(s.root).filterIsInstance<EditText>()[0].setText("Other")
+        s.tap("SEND TO THE KNOB")
+        s.show(full.copy(results = mapOf("wifi" to true)))
+        assertFalse(s.secret)
+        assertTrue("The knob is on that network." in s.texts())
+    }
+
+    @Test fun `once the AI has a key it shows the chats`() {
+        val s = open(Screen.AI, full.copy(knob = full.knob!!.copy(aiKey = true)))
+        assertTrue("THE AI IS READY" in s.texts() && "> How far is the Moon?" in s.texts())
+        assertFalse(s.secret)
+        shot(s, "ai-ready")
+        s.tap("DELETE ALL")
+        assertEquals(emptyList<String>(), did())
+        s.tap("TAP AGAIN TO DELETE ALL")
+        s.tap("CHANGE KEY")
+        assertTrue(s.secret)
+        assertEquals(listOf("delete"), did())
+    }
+
+    @Test fun `the knob is changed from the page of its state`() {
+        val s = open(Screen.STATS)
+        s.tap("Theme"); s.tap("Lights"); s.tap("Language"); s.tap("Do not disturb"); s.tap("From")
+        s.tap("RESTART THE KNOB"); s.tap("TAP AGAIN TO RESTART")
+        assertEquals(listOf("theme false", "lights 3", "language 1", "quiet 0,1320,420", "pick true", "restart"), did())
+    }
+
+    @Test fun `it beeps, and updates when there is something new`() {
+        val s = open(Screen.KNOB)
+        s.tap("MAKE IT BEEP"); s.tap("STOP"); s.tap("INSTALL")
+        assertEquals(listOf("find true", "find false", "update true"), did())
+    }
+
+    @Test fun `stations are played, moved, removed and added`() {
+        val s = open(Screen.RADIO)
+        s.tap("JAZZ"); s.tap("SOUNDS OF 40  128 K")
+        s.tap("CHANGE THE LIST")
+        shot(s, "radio-edit")
+        s.tap("[↑]"); s.tap("[X]")
+        val (name, url) = all(s.root).filterIsInstance<EditText>()
+        name.setText("New")
+        url.setText("https://a.example/3")
+        s.tap("ADD")
+        assertTrue(s.texts().any { it.startsWith("It needs a name") })
+        url.setText("http://a.example/3")
+        s.tap("ADD")
+        assertEquals(listOf("play -1", "play 0", "stations JAZZ, SOUNDS OF 40", "stations JAZZ", "stations SOUNDS OF 40, JAZZ, New"), did())
+    }
+
+    @Test fun `a knob with the first version is told so`() {
+        val s = open(Screen.STATS, full.copy(knob = full.knob!!.copy(protocol = 1), state = null, stations = null))
+        assertTrue("This needs version 0.2 of the knob's software." in s.texts())
+    }
+
+    private fun Screen.touch(vararg at: Pair<Float, Float>) {
+        at.forEachIndexed { i, (x, y) ->
+            val what = when (i) { 0 -> MotionEvent.ACTION_DOWN; at.size - 1 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+            root.dispatchTouchEvent(MotionEvent.obtain(0, i * 20L, what, x, y, 0))
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun `a finger moving sideways changes the page`() {
+        val s = open(Screen.HEALTH)
+        shot(s, "swipe")
+        s.touch(600f to 700f, 400f to 710f, 200f to 720f, 200f to 720f)
+        assertEquals(Screen.WEATHER, s.tab)
+        shot(s, "swipe")
+        s.touch(200f to 700f, 400f to 710f, 600f to 720f, 600f to 720f)
+        assertEquals(Screen.HEALTH, s.tab)
+        s.touch(300f to 700f, 330f to 500f, 340f to 300f, 340f to 300f) // up and down
+        assertEquals(Screen.HEALTH, s.tab)
+    }
+
+    @Test fun `a slider sends once, and does not change the page`() {
+        val s = open(Screen.STATS)
+        shot(s, "swipe")
+        val bar = all(s.root).filterIsInstance<SeekBar>()[0]
+        bar.requestRectangleOnScreen(android.graphics.Rect(0, 0, bar.width, bar.height), true)
+        val at = IntArray(2).also { bar.getLocationOnScreen(it) }
+        val y = at[1] + bar.height / 2f
+        s.touch(at[0] + bar.width * 0.8f to y, at[0] + bar.width * 0.5f to y, at[0] + bar.width * 0.3f to y, at[0] + bar.width * 0.3f to y)
+        assertEquals(Screen.STATS, s.tab)
+        assertEquals(1, did().size)
+        assertTrue(did()[0], did()[0].startsWith("brightness "))
+    }
+
+    @Test fun `the page stays still under a finger`() {
+        val s = open(Screen.HEALTH)
+        shot(s, "swipe")
+        s.root.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 300f, 700f, 0))
+        s.show(full.copy(health = full.health!!.copy(heart = 99)))
+        assertFalse("99 bpm" in s.texts())
+        s.root.dispatchTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_UP, 300f, 700f, 0))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("99 bpm" in s.texts())
+    }
+
+    @Test fun `a chat is acknowledged only when it is stored`() {
+        var kept = false
+        val got = mutableListOf<Chat>()
+        Hub.onChat = { got += it; kept }
+        val chat = Message(FromKnob.CHAT).put(1, 7L).put(2, 5L).put(3, "q").put(4, "a")
+        Hub.received(chat)
+        kept = true
+        Hub.received(chat)
+        assertEquals(listOf(Chat(5, "q", "a"), Chat(5, "q", "a")), got)
+        Hub.onChat = null
     }
 
     private fun notice(change: Notification.Builder.() -> Unit) = Notification.Builder(app, "c").apply(change).build()
@@ -219,7 +377,7 @@ class AndroidTest {
         Hub.received(Message(FromKnob.KEY).put(1, "next"))
         Hub.received(Message(FromKnob.VOLUME).put(1, -99L))
         Hub.received(Message(FromKnob.RESULT).put(1, "wifi").put(2, 1L))
-        assertEquals(Hub.Knob(87, onUsb = true, wifi = false, aiKey = true), Hub.knob)
+        assertEquals(Hub.Knob(87, onUsb = true, wifi = false, aiKey = true, protocol = 1), Hub.knob)
         assertEquals("next", key)
         assertEquals(-15, volume)
         assertEquals(true, Hub.results["wifi"])

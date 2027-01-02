@@ -2,42 +2,35 @@
 
 Read this first when resuming work. Keep it short: update "Where we are" and "Next steps" at the end of each session, and delete what is done.
 
-*Last updated: 2026-12-29.*
+*Last updated: 2027-01-02.*
 
-## Night of 2026-12-28: start here
+## Version 0.2 of the app and the knob: start here
 
-The user asked for a night of work on the Android app without questions, to review it in the morning. The choices made alone are marked *(mine)* in [android-app.md](docs/android-app.md).
+**Knob Manager works on the user's phone.** Version 0.1 is in an internal test on Google Play (developer RNGO Studios, identity verified) and was installed from there on 2027-01-02. It connected, came back by itself after losing the signal, and brought health, weather, settings and a test notice. Steps now come from Health Connect, and agree with the phone.
 
-**Done**
+After that test the user asked for version 0.2. It is written and described in [android-app.md](docs/android-app.md):
 
-- **The app exists and builds:** `%USERPROFILE%\.pipboy-build\android\build\knob-manager.apk` (0.7 MB, Android 8 and later; health needs 14). Notices with a switch per app, calls, music and volume, Google Maps, weather, steps and other health figures from Health Connect, the AI key and a Wi-Fi network for the knob. English, and Spanish on phones in Spanish.
-- **The knob understands it:** its own Bluetooth service, a new HEALTH › BODY page (distance, energy, heart, sleep), and notices of a call that go away when it stops ringing. Chronos keeps working and is ignored while our app is connected. This firmware is on the board.
-- **COMPUTER fixed:** the PC program was not running, and it also could take long to find the knob. See the COMPUTER line below.
-- **Checked:** 239 native tests, 35 of the app (on classes of Android 9, 13 and 16) and those of the PC pass; 536 messages in a row taken by the board without losing any; the new service seen over Bluetooth from the PC.
+- KNOB says when the knob is online and on which network, and offers another one. WEATHER shows the last forecast while the new one arrives. AI says it is ready and shows the chats.
+- STATS replaces ALERTS: figures and controls of the knob, notices and Do not disturb.
+- RADIO edits the stations. Pages change with a finger moving sideways.
+- Phone and knob find each other. STAT › SYSTEM › FIND PHONE is new on the knob.
+- The knob can update itself over Wi-Fi, with signed firmware.
 
-**2026-12-29: Play Protect blocked the installation** ("App blocked to protect your device"). The APK had been opened from a messaging app. [Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance#app-blocked) says apps that arrive through a browser, a messaging app or a file manager are blocked when they can read notifications, and ours has to. The same page accepts passing notifications to a wearable device as a use. The user does not want to install over the cable: **the way is Google Play**, starting with an internal test, and under a neutral name. The app is now **Knob Manager** (`app.knobmanager`), and `knob-manager.aab`, next to the APK, is the file to upload; Google's `bundletool` accepts it. Steps and requirements: [android-app.md](docs/android-app.md#google-play). Waiting for the user to open the developer account.
+**Checked on the board,** with messages sent over USB as the app sends them: brightness, TV effect, theme, lights, language, wrong values ignored, a notice during Do not disturb, five stations in two pages, playing one, going back to the original ones, the beep. 254 native tests and 52 of the app pass.
 
-**Not checked: the app has never run on a phone.** The first test is the user's:
+**Not checked:**
 
-1. Upload the bundle to an internal test and install it from its Play link. Leave Chronos installed.
-2. KNOB › CONNECT THE KNOB. It should find the one already paired and say CONNECTED.
-3. ALERTS: allow access, then SEND A TEST NOTICE.
-4. HEALTH and WEATHER: allow, and look at HEALTH › BODY on the knob.
-5. Then a real notice, a call, music, a route, and the next day whether it is still connected.
+- **The update itself has never been installed on the board.** Windows' firewall keeps the knob from reading a server on the PC, and nothing has been published on GitHub. Before relying on it: a good one, one with a wrong signature, and one that does not start.
+- Everything new that needs 0.2 on the phone: the figures, the chats and both searches.
+- From 0.1, still to be tried by the user: a WhatsApp message, music, Google Maps and a call. After that Chronos can go, which would also free memory.
 
-If it does not connect, the knob's log tells how far it got: `[app] subscribed=1` and `[app] message 1`.
+**Next**
 
-**What went wrong**
+1. The user uploads `knob-manager.aab` (version code 2) to the internal test, and tries it.
+2. With the user's permission, a GitHub release with `knob.bin` and `knob.txt` ([how](docs/android-app.md#updating-the-knob)), and the update test. To try it, load a build with a lower `kFirmwareVersion` by cable and let it update itself.
+3. For everyone on Google Play: privacy policy, store page, 512 px icon, data safety and health forms, and 12 testers for 14 days.
 
-- **The microphone was open for about a minute** (22:20 to 22:22): a test key landed on the AI tab and started a conversation, so what was heard in the room went to Google. *Fixed:* a simulated tap can no longer open it, only a finger. Checked on the board.
-- **A test sent raw bytes and the knob took some as keys:** it switched off the PC's media remote and restarted. Settings, counters and SD card were checked: unchanged. *Fixed:* the knob now obeys only whole lines that start with `@` ([command_line.h](firmware/lib/core/command_line.h)), and what lasts needs its full name. 6,000 random bytes on the board did nothing.
-- **After that, Windows did not come back by itself** until its list of services was read again. Probably, with the media remote gone it had no reason to connect. That needs the remote to be switched off, which can no longer happen by accident; if it ever does, remove PIPBOY-KNOB in Windows and pair again. After normal restarts and uploads it returns by itself.
-- **The phone (Chronos) was away from about 22:48**, after several restarts of the knob. It came back by itself before 23:16 with the same firmware, so the new Bluetooth service does not keep it out. Measured after the next restart: back in about 5 minutes, without a code. The knob announces itself all that time and Chronos or Android decides when to return, so nothing was changed in the firmware. Our app asks Android to wait for the knob all the time; whether that is quicker is still to be measured on the phone.
-- Installing the Android SDK was blocked, because it meant accepting its licences for the user. It turned out not to be needed.
-
-**Nothing was pushed to GitHub**, and Pip-Boy PC was not added to the start of Windows: both are for the user to decide.
-
-**Next:** fix what the phone test shows; then stop using Chronos and remove it from the firmware, which would also free memory. An iPhone needs something separate.
+Internal memory is tighter than before: see Traps.
 
 ## Where we are
 
@@ -98,7 +91,7 @@ The Android app goes first (see above). After it:
    - Untested: whether the phone's Bluetooth link holds during a conversation (the PC's does). Wi-Fi has the radio to itself while listening and speaking, and shares it between questions (`WifiAwake` in [ai_talk.cpp](firmware/src/net/ai_talk.cpp)).
    - The `[ai]` log lines give the time to connect, the microphone peak, the pace (`5000 ms in` should stay at 5000) and why it ended, never what is said.
 2. **Confirm by eye the glitch** loaded on 2026-12-27 (`Kind::Glitch` in [crt.h](firmware/lib/core/crt.h)): two or three strips jump sideways for 0.1 to 0.3 s, about twice a minute. The CRT slider at 0 turns it off. TV noise, keyboard and Wi-Fi setup are already confirmed by the user.
-3. **Easier steps for other people.** The user finds the Google Cloud setup too complicated for an end user, and wants it to work without Google or with an iPhone. On Android, our app reads Health Connect and needs none of it, once tried. For the iPhone, an idea not decided: a local address on the knob that an iPhone Shortcut can post to. The local branch `steps-life-dashboard` has a signed receiver to start from. The user rejected Life Dashboard because it is one more app.
+3. **Easier steps for other people.** The user finds the Google Cloud setup too complicated for an end user, and wants it to work without Google or with an iPhone. On Android, our app reads Health Connect and needs none of it: it works. For the iPhone, an idea not decided: a local address on the knob that an iPhone Shortcut can post to. The local branch `steps-life-dashboard` has a signed receiver to start from. The user rejected Life Dashboard because it is one more app.
 4. **PC figures, next parts:** CPU temperature (Windows does not give it; try MSI Afterburner's shared memory), graphs. No AIDA64: it is paid. The user rejected playing the radio on the PC for the headphones.
 5. **Smaller:** one battery reading failed on 2026-12-27 (16 `adc oneshot read fail` lines in 0.2 s, then normal; cause unknown), phone reconnection time (13 s to over 5 minutes on 2026-12-25), and a rescue copy of the Pip-Boy in the second program slot (it holds the headphones test now).
 6. **Android app:** see the top of this page.
@@ -125,6 +118,7 @@ In `%USERPROFILE%\.pipboy-build`, outside OneDrive:
 - `backup\nvs-before-ai-test.bin`: the same memory before the AI key test. **It holds the Wi-Fi password too.**
 - `beats\`: the tone test, with `slot-app1.ps1` and `slot-app0.ps1` to choose which program starts. The radio test is in the second slot now.
 - `beats-radio\`: the radio test. `src/main.cpp` is the player; `main.cpp.connect-test` compares ways of connecting.
+- `update-signing\knob-update.pem`: the private key that signs the knob's updates. Without it, knobs refuse any new firmware until they are loaded by cable. **Never publish it; keep a copy.**
 - `android\`: JDK 21, Gradle and the app's build, downloaded on 2026-12-28 (`dl\` and `jdk-17` can be deleted).
 - `softbr-a2dp\`: copy of github.com/pcider/softbr-a2dp with our changes, also saved in `softbr-a2dp-beats-fix.patch` (up to date on 2026-12-26). The lines marked PIPBOY DEBUG are only for measuring.
 
@@ -142,7 +136,7 @@ The tests are built with `python -m platformio run` in their folder, with `PLATF
 - **Upload from PowerShell, not Git Bash.** From Git Bash it hung halfway and left a black screen; uploading again fixes it.
 - **Keep the two build folders separate** (native tests and firmware), or every upload rebuilds from scratch.
 - **Only the LVGL task touches LVGL.** Other tasks leave data for it to pick up.
-- **Internal memory is tight** (about 42 KB free, 23 KB at the lowest). TinyUSB comes prebuilt with every class enabled; [usb_unused_classes.c](firmware/src/hal/usb_unused_classes.c) keeps the unused ones out. The LVGL task has a static stack because a dynamic one failed at boot and left the screen frozen.
+- **Internal memory is tight** (about 24 KB free; the lowest is during the start, while a 20 KB task that is later freed sets up Bluetooth: see `min` in the log). TinyUSB comes prebuilt with every class enabled; [usb_unused_classes.c](firmware/src/hal/usb_unused_classes.c) keeps the unused ones out. The LVGL task has a static stack because a dynamic one failed at boot and left the screen frozen.
 - **ChronosESP32:** its constructor needs about 12 KB of stack, and `setNotifyBattery()` must come after `begin()` or the board reboots in a loop.
 - **Radio:** [radio_player.cpp](firmware/src/net/radio_player.cpp) logs `[radio] ... buffer= decode= underruns=` every 5 s. Decoding takes 6 to 15% of core 0 and playing takes about 11 KB of internal memory. Only plain HTTP MP3 works. The volume never goes above half scale, to protect the ears.
 - **A far radio server runs dry:** the prebuilt network stack keeps 5760 bytes in flight, so 265 ms away gives about 14 KB/s and 128 kbps needs 16. `underruns=` in the log goes up. Look for the same station on port 80.

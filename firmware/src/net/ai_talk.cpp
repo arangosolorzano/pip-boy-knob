@@ -18,6 +18,7 @@
 #include "ai_turn.h"
 #include "audio_dsp.h"
 #include "byte_ring.h"
+#include "chat_queue.h"
 #include "hal/audio.h"
 #include "i18n.h"
 #include "mic_track.h"
@@ -54,6 +55,14 @@ std::atomic<uint32_t> g_received{0}, g_played{0};  // bytes of the current answe
 std::atomic<uint32_t> g_exchange{0};
 std::mutex g_mutex;  // protects the three below
 std::string g_key, g_heard, g_said;
+constexpr size_t kChats = 8;
+std::optional<ChatQueue> g_chats;  // also under the mutex
+
+// Under the mutex.
+void keep_chat() {
+    struct tm now;
+    if (g_chats) g_chats->add(local_now(now) ? time(nullptr) : 0, g_heard, g_said);
+}
 
 struct Buffers {
     uint8_t* voice;
@@ -97,6 +106,7 @@ public:
             e = talk();
             close_mic();
             audio_out_close();
+            keep();
         }
         close();
         return e;
@@ -229,9 +239,18 @@ private:
         turn_done_ |= turn_.message(answer, m.turn_done || m.interrupted);
         if (m.heard.empty() && m.said.empty()) return;
         if (turn_.question()) new_exchange();
+        fresh_ = true;
         std::lock_guard<std::mutex> lock(g_mutex);
         if (g_heard.size() < kMaxText) g_heard += m.heard;
         if (g_said.size() < kMaxText) g_said += m.said;
+    }
+
+    // Each exchange goes once to the phone's history.
+    void keep() {
+        if (!fresh_) return;
+        fresh_ = false;
+        std::lock_guard<std::mutex> lock(g_mutex);
+        keep_chat();
     }
 
     // The previous exchange stays on screen until the next one begins.
@@ -298,6 +317,7 @@ private:
         ring_.clear();
         turn_done_ = false;
         answered_ = true;
+        keep();
         rested_ = millis();
         awake_.reset();
         g_state = AiState::Waiting;
@@ -360,7 +380,7 @@ private:
     std::optional<WifiAwake> awake_;
     MicTrack mic_{kMicGain};
     esp_transport_handle_t ssl_ = nullptr, ws_ = nullptr;
-    bool mic_on_ = false, connected_ = false, ready_ = false, closing_ = false, turn_done_ = false, answered_ = true;
+    bool mic_on_ = false, connected_ = false, ready_ = false, closing_ = false, turn_done_ = false, answered_ = true, fresh_ = false;
     size_t size_ = 0;
     int frame_got_ = 0, peak_ = 0, blocks_ = 0;
     uint32_t last_word_ = 0, last_sent_ = 0, rested_ = 0, slowest_ = 0, window_ = 0;
@@ -402,6 +422,8 @@ void ai_talk_begin() {
     // Over 4 KB they go to PSRAM; growing little by little they would live in internal memory.
     g_heard.reserve(kMaxText + 1000);
     g_said.reserve(kMaxText + 1000);
+    if (auto* chats = static_cast<ChatQueue::Chat*>(heap_caps_calloc(kChats, sizeof(ChatQueue::Chat), MALLOC_CAP_SPIRAM)))
+        g_chats.emplace(chats, kChats);
     Preferences p;
     if (p.begin("ai", true)) {
         g_key = p.getString("gemini", "").c_str();
@@ -443,6 +465,24 @@ void ai_talk_sample() {
     for (int i = 1; i <= 25; ++i) g_heard += " word " + std::to_string(i);
     for (int i = 1; i <= 60; ++i) g_said += " This is sentence " + std::to_string(i) + ".";
     ++g_exchange;
+    keep_chat();
+}
+uint32_t ai_talk_next_chat() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const ChatQueue::Chat* c = g_chats ? g_chats->front() : nullptr;
+    return c ? c->id : 0;
+}
+bool ai_talk_chat(uint32_t id, AppMessage& out) {
+    out.reserve(kAppMaxMessage + 1);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const ChatQueue::Chat* c = g_chats ? g_chats->front() : nullptr;
+    if (!c || c->id != id) return false;
+    out.put(1, std::to_string(c->id)).put(2, std::to_string(c->time)).put(3, c->question).put(4, c->answer);
+    return true;
+}
+void ai_talk_chat_kept(uint32_t id) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_chats) g_chats->kept(id);
 }
 int ai_talk_progress() {
     const uint32_t all = g_received;

@@ -10,6 +10,7 @@ namespace {
 
 constexpr int kFreqKhz = SDMMC_FREQ_DEFAULT;  // 20 MHz, as in the factory firmware
 bool g_ok = false;
+int g_used_mb = 0, g_total_mb = 0;
 
 const char* card_type_name(sdcard_type_t t) {
     switch (t) {
@@ -112,6 +113,8 @@ void storage_log_info() {
         Serial.println("[sd] card=NONE");
         return;
     }
+    g_used_mb = SD_MMC.usedBytes() >> 20;
+    g_total_mb = SD_MMC.totalBytes() >> 20;
     Serial.printf("[sd] card=%s size=%.2f GB fs_total=%.2f GB fs_used=%.2f GB\n",
                   card_type_name(SD_MMC.cardType()), to_gb(SD_MMC.cardSize()), to_gb(SD_MMC.totalBytes()),
                   to_gb(SD_MMC.usedBytes()));
@@ -153,6 +156,11 @@ bool storage_remove_folder(const char* name) {
     const bool folder = d && d.isDirectory();
     d.close();
     return folder && remove_tree(dir, 0);
+}
+
+void storage_usage_mb(int& used, int& total) {
+    used = g_used_mb;
+    total = g_total_mb;
 }
 
 String storage_summary() {

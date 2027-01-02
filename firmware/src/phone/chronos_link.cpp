@@ -12,7 +12,9 @@
 #include <mutex>
 
 #include "ai_setup.h"
+#include "app_control.h"
 #include "net/ai_talk.h"
+#include "net/radio_player.h"
 #include "net/weather_client.h"
 #include "net/wifi_manager.h"
 #include "peer_roles.h"
@@ -42,6 +44,9 @@ bool g_code_new = false;
 // Our own app.
 std::atomic<bool> g_app{false};        // connected: it wins over Chronos
 std::atomic<bool> g_app_hello{false};  // it wants to know how the knob is
+std::atomic<int> g_app_protocol{1};    // what the app understands
+std::atomic<int> g_find{-1};           // 1: make the phone ring, 0: stop
+bool g_ask_state = false, g_ask_stations = false;  // only the phone task
 std::deque<AppMessage> g_messages;     // complete ones, for the phone task
 AppReceiver g_receiver;                // only the NimBLE task (or the test) uses it
 PhoneHealth g_health;
@@ -253,10 +258,13 @@ public:
         const uint16_t phone = phone_;
         if (phone == PeerRoles::kNone) return;
         const uint16_t mtu = server_->getPeerMTU(phone);
-        for (const std::string& piece : m.pieces(mtu > 23 ? mtu - 3 : 20)) {
-            const auto* data = reinterpret_cast<const uint8_t*>(piece.data());
-            for (int i = 0; i < 10 && !app_tx_->notify(data, piece.size(), phone); ++i) vTaskDelay(pdMS_TO_TICKS(10));
-        }
+        m.each_piece(mtu > 23 ? mtu - 3 : 20, [&](const uint8_t* data, size_t n) {
+            for (int i = 0; i < 20; ++i) {
+                if (app_tx_->notify(data, n, phone)) return true;
+                vTaskDelay(pdMS_TO_TICKS(10));
+            }
+            return false;
+        });
     }
 
     bool pc_connected() const { return pc_ != PeerRoles::kNone; }
@@ -449,12 +457,18 @@ void app_setting(const AppMessage& m) {
         }
         wifi_join(n);
         g_joining = true;
+    } else {
+        bool ok = false;
+        if (app_control_setting(name, value, ok)) g_guard.send_app(AppMessage(KNOB_RESULT).put(1, name).put(2, ok));
     }
 }
 
 void app_message(const AppMessage& m) {
     switch (m.type()) {
-        case APP_HELLO: g_app_hello = true; break;
+        case APP_HELLO:
+            g_app_protocol = static_cast<int>(m.number(1, 1));
+            g_app_hello = true;
+            break;
         case APP_TIME: clock_from_phone(m.number(1, 0), static_cast<int>(m.number(2, 0))); break;
         case APP_ALERT: set_alert(m.text(1).c_str(), m.text(2).c_str(), m.text(3).c_str(), m.number(4, 0) == 1); break;
         case APP_CALL_OVER: {
@@ -490,8 +504,50 @@ void app_message(const AppMessage& m) {
             break;
         }
         case APP_SETTING: app_setting(m); break;
+        case APP_ASK:
+            g_ask_state = true;
+            g_ask_stations = g_ask_stations || m.text(1) == "stations";
+            break;
+        case APP_CHAT_KEPT: ai_talk_chat_kept(static_cast<uint32_t>(m.number(1, 0))); break;
         default: break;
     }
+}
+
+// For the pages of the app that show the knob. Chats go one at a time, each when the one before has been stored.
+void app_report() {
+    if (!g_app || g_app_protocol < 2) return;
+    static uint32_t changes = 0, stations = 0;
+    if (changes != app_control_changes()) {
+        changes = app_control_changes();
+        g_ask_state = true;
+    }
+    static int playing = -1;
+    if (stations != radio_stations_changes() || playing != radio_station()) {
+        stations = radio_stations_changes();
+        playing = radio_station();
+        g_ask_stations = true;
+    }
+    if (g_ask_state) {
+        g_ask_state = false;
+        g_guard.send_app(app_control_state());
+        g_guard.send_app(app_control_update());
+    }
+    if (g_ask_stations) {
+        g_ask_stations = false;
+        g_guard.send_app(app_control_stations());
+    }
+    const int find = g_find.exchange(-1);
+    if (find >= 0) g_guard.send_app(AppMessage(KNOB_FIND).put(1, find));
+    static uint32_t chat = 0, chat_ms = 0;
+    const AiState ai = ai_talk_state();
+    if (ai != AiState::Off && ai != AiState::Waiting) return;  // the conversation needs the radio
+    const uint32_t next = ai_talk_next_chat();
+    if (!next || (next == chat && millis() - chat_ms < 15000)) return;
+    AppMessage m(KNOB_CHAT);
+    if (!ai_talk_chat(next, m)) return;
+    chat = next;
+    chat_ms = millis();
+    g_guard.send_app(m);
 }
 
 void app_poll() {
@@ -553,6 +609,7 @@ void phone_task(void*) {
         g_guard.keep_advertising();
         g_guard.save_known_peers();
         app_poll();
+        app_report();
         send_keys();
         send_pc_keys();
         vTaskDelay(pdMS_TO_TICKS(20));
@@ -631,6 +688,7 @@ bool chronos_take_call_over() {
     return over;
 }
 bool phone_app_connected() { return g_app; }
+void phone_app_find(bool ring) { g_find = ring; }
 void phone_app_test(const uint8_t* data, size_t len) {
     static AppReceiver receiver;
     AppMessage m;

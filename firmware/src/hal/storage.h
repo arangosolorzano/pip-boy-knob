@@ -22,5 +22,8 @@ void storage_log_files();
 // Deletes a folder of the root with everything in it. Refuses /pipboy (see card_folder.h).
 bool storage_remove_folder(const char* name);
 
+// Used and total space, measured at start: on a large card it takes a while. Zeros without a card.
+void storage_usage_mb(int& used, int& total);
+
 // Short summary for the screen, e.g. "SDHC 29.7 GB" or "NO CARD".
 String storage_summary();

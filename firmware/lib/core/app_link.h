@@ -1,6 +1,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <string>
 #include <vector>
@@ -12,13 +13,15 @@
 constexpr const char* kAppService = "50697042-6f79-4b6e-6f62-000000000001";
 constexpr const char* kAppRx = "50697042-6f79-4b6e-6f62-000000000002";
 constexpr const char* kAppTx = "50697042-6f79-4b6e-6f62-000000000003";
-constexpr int kAppProtocol = 1;
+constexpr int kAppProtocol = 2;
 constexpr size_t kAppMaxMessage = 4096;
+constexpr size_t kAppMaxPiece = 512;
 
 enum AppToKnob : uint8_t {
-    APP_HELLO = 1, APP_TIME, APP_ALERT, APP_CALL_OVER, APP_MUSIC, APP_ROUTE, APP_WEATHER, APP_PLACE, APP_HEALTH, APP_SETTING
+    APP_HELLO = 1, APP_TIME, APP_ALERT, APP_CALL_OVER, APP_MUSIC, APP_ROUTE, APP_WEATHER, APP_PLACE, APP_HEALTH, APP_SETTING,
+    APP_ASK, APP_CHAT_KEPT
 };
-enum KnobToApp : uint8_t { KNOB_STATUS = 1, KNOB_KEY, KNOB_VOLUME, KNOB_RESULT };
+enum KnobToApp : uint8_t { KNOB_STATUS = 1, KNOB_KEY, KNOB_VOLUME, KNOB_RESULT, KNOB_FIND, KNOB_STATE, KNOB_STATIONS, KNOB_CHAT, KNOB_UPDATE };
 
 class AppMessage {
 public:
@@ -29,7 +32,24 @@ public:
     bool valid() const;                     // the fields fill the body exactly
     std::string text(uint8_t tag) const;    // "" if missing
     long long number(uint8_t tag, long long missing) const;  // also when it is not a number
+    void reserve(size_t bytes) { body_.reserve(bytes); }  // over 4 KB it goes to PSRAM instead of internal memory
     std::vector<std::string> pieces(size_t max) const;  // max: bytes that fit in one write
+
+    // The same pieces one by one, without a copy of the whole. send(data, size) returns false to stop; so does this.
+    template <typename F>
+    bool each_piece(size_t max, F send) const {
+        uint8_t piece[kAppMaxPiece];
+        const size_t room = (max < 2 ? 2 : max > kAppMaxPiece ? kAppMaxPiece : max) - 1;
+        size_t at = 0;
+        do {
+            const size_t len = body_.size() - at < room ? body_.size() - at : room;
+            piece[0] = type_ | (at + len < body_.size() ? 0x80 : 0);
+            memcpy(piece + 1, body_.data() + at, len);
+            if (!send(static_cast<const uint8_t*>(piece), len + 1)) return false;
+            at += len;
+        } while (at < body_.size());
+        return true;
+    }
 
 private:
     uint8_t type_;

@@ -1,5 +1,6 @@
 package app.knobmanager
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -9,7 +10,9 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
@@ -17,12 +20,21 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
+import app.knobmanager.core.Chat
 import app.knobmanager.core.Forecast
 import app.knobmanager.core.Health
+import app.knobmanager.core.KnobState
 import app.knobmanager.core.Place
+import app.knobmanager.core.Quiet
+import app.knobmanager.core.Station
+import app.knobmanager.core.Update
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.abs
 
-/** The app's five pages, with the look of the knob. It only draws [State] and calls [Actions]. */
+/** The app's six pages, with the look of the knob. It only draws [State] and calls [Actions]. */
 class Screen(private val c: Context, private val actions: Actions) {
     data class App(val id: String, val name: String, val on: Boolean)
     data class State(
@@ -40,10 +52,19 @@ class Screen(private val c: Context, private val actions: Actions) {
         val location: Boolean = false,
         val place: Place? = null,
         val forecast: Forecast? = null,
+        val weatherFailed: Boolean = false,
+        val state: KnobState? = null,
+        val stations: List<Station>? = null,
+        val playing: Int = -1,
+        val update: Update? = null,
+        val ringing: Boolean = false,
+        val keepChats: Boolean = true,
+        val chats: List<Chat> = emptyList(),
     )
 
     interface Actions {
-        fun tabChanged()
+        /** Another page, or another part of it. */
+        fun changed()
         fun allowBluetooth()
         fun pair()
         fun forget()
@@ -57,6 +78,21 @@ class Screen(private val c: Context, private val actions: Actions) {
         fun refreshHealth()
         fun allowLocation()
         fun getKey()
+        fun brightness(v: Int)
+        fun crt(v: Int)
+        fun theme(amber: Boolean)
+        fun lights(v: Int)
+        fun language(v: Int)
+        fun quiet(q: Quiet)
+        fun pickQuiet(start: Boolean)
+        fun findKnob(on: Boolean)
+        fun restart()
+        fun update(install: Boolean)
+        fun stations(list: List<Station>)
+        fun play(station: Int)
+        fun stopRinging()
+        fun keepChats(on: Boolean)
+        fun deleteChats()
     }
 
     private val t = Texts.current
@@ -72,9 +108,24 @@ class Screen(private val c: Context, private val actions: Actions) {
     private val network = field(t.network, secret = false)
     private val password = field(t.password, secret = true)
     private val key = field(t.key, secret = true)
+    private val stationName = field(t.stationName, secret = false)
+    private val stationUrl = field(t.stationUrl, secret = false)
     private var waiting = mutableSetOf<String>() // settings sent, without an answer yet
 
-    val root: View = column().apply {
+    private var newWifi = false
+    private var newKey = false
+    private var editing = false // the list of stations
+    private var badStation = false
+    private var beeping = false
+    private var sure: String? = null // the button that has been pressed once and wants to be pressed again
+    private var chatsShown = CHATS
+    private var touching = false
+
+    /** A password or a key can be typed on what is being shown. */
+    val secret get() = password.parent != null || key.parent != null
+
+    val root: View = Root(c).apply {
+        orientation = LinearLayout.VERTICAL
         setBackgroundColor(BACK)
         addView(tabs)
         addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -92,9 +143,17 @@ class Screen(private val c: Context, private val actions: Actions) {
 
     fun show(state: State) {
         s = state
+        if ("wifi" in waiting && state.results["wifi"] == true) newWifi = false
+        if ("ai_key" in waiting && state.results["ai_key"] == true) newKey = false
         waiting.removeAll(state.results.keys)
-        // Repeated news must not take the focus or the place in the list.
-        val now = listOf(tab, state, waiting.toSet())
+        if (touching) return // a button must not change under the finger: [Root] calls again when it is lifted
+        // Repeated news must not take the focus or the place in the list, so each page looks only at what it shows.
+        val figures = when (tab) {
+            STATS -> state.state?.calm()
+            KNOB -> state.state?.let { it.network to it.version }
+            else -> null
+        }
+        val now = listOf(tab, state.copy(state = null), figures, waiting.toSet(), newWifi, newKey, editing, badStation, beeping, sure, chatsShown)
         if (now == drawn) return
         val sameTab = (drawn as? List<*>)?.first() == tab
         val y = scroll.scrollY
@@ -103,11 +162,13 @@ class Screen(private val c: Context, private val actions: Actions) {
         drawTabs()
         status.text = statusText()
         page.removeAllViews()
+        if (s.ringing) button(t.stopRinging) { actions.stopRinging() }
         when (tab) {
             KNOB -> knob()
-            ALERTS -> alerts()
+            STATS -> stats()
             HEALTH -> health()
             WEATHER -> weather()
+            RADIO -> radio()
             AI -> ai()
         }
         scroll.scrollTo(0, if (sameTab) y else 0)
@@ -125,7 +186,7 @@ class Screen(private val c: Context, private val actions: Actions) {
     private fun drawTabs() {
         tabs.removeAllViews()
         val row = LinearLayout(c).apply { gravity = Gravity.CENTER }
-        listOf(t.knob, t.alerts, t.health, t.weather, t.ai).forEachIndexed { i, name ->
+        listOf(t.knob, t.stats, t.health, t.weather, t.radio, t.ai).forEachIndexed { i, name ->
             row.addView(text(if (i == tab) "[$name]" else name, 13f, if (i == tab) BRIGHT else DIM).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -134,13 +195,35 @@ class Screen(private val c: Context, private val actions: Actions) {
                 isSelected = i == tab
                 contentDescription = name
                 background = RippleDrawable(ColorStateList.valueOf(FAINT), null, box(Color.WHITE, Color.WHITE))
-                setOnClickListener {
-                    tab = i
-                    actions.tabChanged()
-                }
+                setOnClickListener { go(i) }
             })
         }
         tabs.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    private fun go(to: Int) {
+        tab = to
+        sure = null
+        editing = false
+        newWifi = false
+        newKey = false
+        actions.changed()
+    }
+
+    /** Draws again after something of the screen itself has changed. */
+    private fun again(change: () -> Unit) {
+        change()
+        actions.changed()
+    }
+
+    private val ready get() = s.link == KnobLink.State.READY
+
+    /** What to say instead of a page that needs the knob; null if it can be shown. */
+    private fun without(what: Any?) = when {
+        !ready -> t.connectFirst
+        s.knob?.let { it.protocol < 2 } == true -> t.oldKnob
+        what == null -> t.askingKnob
+        else -> null
     }
 
     // Pages
@@ -152,24 +235,113 @@ class Screen(private val c: Context, private val actions: Actions) {
             button(t.pair) { if (s.bluetooth) actions.pair() else actions.allowBluetooth() }
             return
         }
-        s.knob?.let {
-            row(t.battery, "${it.battery}%" + if (it.onUsb) " " + t.onUsb else "")
-            row(t.wifi, if (it.wifi) t.yes else t.no)
-            row(t.ai, if (it.aiKey) t.yes else t.no)
-        }
         if (!s.bluetooth) button(t.allow + " " + t.bluetooth.uppercase()) { actions.allowBluetooth() }
-        title(t.wifiTitle)
-        body(t.wifiWhy)
-        page.addView(network)
-        page.addView(password)
-        send("wifi", t.wifiOk, t.wifiBad) {
-            if (network.text.isBlank()) return@send false
-            actions.sendWifi(network.text.toString().trim(), password.text.toString())
-            password.text.clear()
-            true
+        val k = s.knob
+        if (!ready || k == null) {
+            body(t.knobAway)
+            button(t.forget, quiet = true) { actions.forget() }
+            return
+        }
+        title(if (k.wifi) t.online else t.offline)
+        row(t.battery, "${k.battery}%" + if (k.onUsb) " " + t.onUsb else "")
+        row(t.wifi, if (k.wifi) s.state?.network?.ifEmpty { null } ?: t.yes else t.no)
+        row(t.ai, if (k.aiKey) t.aiReady else t.no)
+        if (k.wifi && !newWifi) {
+            if (s.results["wifi"] == true) body(t.wifiOk)
+            button(t.otherWifi, quiet = true) { again { newWifi = true } }
+        } else {
+            title(t.wifiTitle)
+            body(t.wifiWhy)
+            page.addView(network)
+            page.addView(password)
+            send("wifi", t.wifiOk, t.wifiBad) {
+                if (network.text.isBlank()) return@send false
+                actions.sendWifi(network.text.toString().trim(), password.text.toString())
+                password.text.clear()
+                true
+            }
+            if (k.wifi) button(t.cancel, quiet = true) { again { newWifi = false } }
+        }
+        if (k.protocol < 2) {
+            body(t.oldKnob, DIM)
+        } else {
+            title(t.findKnob)
+            button(if (beeping) t.stop else t.beep) { beep(!beeping) }
+            body(t.findPhoneHow, DIM)
+            software()
         }
         button(t.forget, quiet = true) { actions.forget() }
     }
+
+    private fun beep(on: Boolean) {
+        beeping = on
+        actions.findKnob(on)
+        root.removeCallbacks(beepEnds)
+        if (on) root.postDelayed(beepEnds, BEEP_MS)
+        actions.changed()
+    }
+
+    private val beepEnds = Runnable { again { beeping = false } }
+
+    private fun software() {
+        title(t.software)
+        row(t.version, s.state?.version)
+        val u = s.update
+        when (u?.phase) {
+            Update.Phase.CHECKING -> return body(t.updateChecking)
+            Update.Phase.DOWNLOADING -> return body(t.updateGetting + " ${u.percent}%")
+            Update.Phase.INSTALLING -> return body(t.updateWriting + " ${u.percent}%")
+            Update.Phase.RESTARTING -> return body(t.updateRestarting)
+            Update.Phase.AVAILABLE -> {
+                body(t.updateNew + " " + u.version, BRIGHT)
+                body(t.updateHow)
+                return button(t.updateInstall) { actions.update(true) }
+            }
+            Update.Phase.LATEST -> body(t.updateLatest)
+            Update.Phase.FAILED -> body(t.updateFailed, BRIGHT)
+            Update.Phase.IDLE, null -> Unit
+        }
+        button(t.updateCheck, quiet = true) { actions.update(false) }
+    }
+
+    private fun stats() {
+        val k = s.state
+        val why = without(k)
+        if (why != null || k == null) {
+            body(why ?: t.askingKnob)
+        } else {
+            title(t.state)
+            s.knob?.let { row(t.battery, "${it.battery}%" + if (it.onUsb) " " + t.onUsb else "") }
+            row(t.ram, "${k.ramFree} / ${k.ramTotal} KB " + t.freeWord)
+            row(t.bigRam, "%.1f / %.1f MB ".format(k.bigRamFree / 1024.0, k.bigRamTotal / 1024.0) + t.freeWord)
+            row(t.program, "%.1f / %.1f MB".format(k.program / 1024.0, k.programRoom / 1024.0))
+            row(t.card, if (k.cardTotal > 0) "%,d / %,d MB".format(k.cardUsed, k.cardTotal) else t.no)
+            row(t.wifi, if (k.network.isEmpty()) t.no else k.network)
+            if (k.network.isNotEmpty()) row(t.signal, t.signals[when { k.signal >= -60 -> 2; k.signal >= -75 -> 1; else -> 0 }])
+            row(t.bluetooth, if (k.pc) t.phoneAndPc else t.phone)
+            row(t.uptime, "%d h %02d min".format(k.uptimeMinutes / 60, k.uptimeMinutes % 60))
+            row(t.version, k.version)
+            title(t.controls)
+            slider(t.brightness, k.brightness, 5, 100, { "$it%" }, actions::brightness)
+            slider(t.tvEffect, k.crt, 0, 128, { "${it * 100 / 128}%" }, actions::crt)
+            choice(t.theme, if (k.amber) t.amber else t.green) { actions.theme(!k.amber) }
+            choice(t.lights, t.lightModes[k.lights]) { actions.lights((k.lights + 1) % t.lightModes.size) }
+            choice(t.language, if (k.language == 1) "Español" else "English") { actions.language(1 - k.language) }
+            twice("restart", t.restart, t.restartSure) { actions.restart() }
+        }
+        title(t.alerts)
+        if (why == null && k != null) {
+            toggle(t.quiet, k.quiet.on) { actions.quiet(k.quiet.copy(on = !k.quiet.on)) }
+            if (k.quiet.on) {
+                choice(t.from, hour(k.quiet.from)) { actions.pickQuiet(true) }
+                choice(t.to, hour(k.quiet.to)) { actions.pickQuiet(false) }
+                body(t.quietWhy, DIM)
+            }
+        }
+        alerts()
+    }
+
+    private fun hour(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
 
     private fun alerts() {
         body(t.alertsWhy)
@@ -180,7 +352,7 @@ class Screen(private val c: Context, private val actions: Actions) {
             return
         }
         button(t.test) { actions.testNotice() }
-        title(t.whichApps)
+        body(t.whichApps, BRIGHT)
         if (s.apps.isEmpty()) body(t.noAppsYet, DIM)
         for (app in s.apps) toggle(app.name, app.on) { actions.allowApp(app.id, !app.on) }
     }
@@ -212,24 +384,95 @@ class Screen(private val c: Context, private val actions: Actions) {
             page.addView(text(t.skies[now.icon], 18f, MAIN).apply { gravity = Gravity.CENTER }, wide(0, 12))
             for (d in f.days) row(t.weekdays[d.weekday] + "  " + t.skies[d.icon], "${d.high}° / ${d.low}°")
         } else if (s.location) {
-            body(t.noWeather)
+            body(if (s.weatherFailed) t.noWeather else t.gettingWeather)
         }
         body(t.weatherWhy, if (s.location) DIM else MAIN)
         if (!s.location) button(t.allow + ": " + t.location.uppercase()) { actions.allowLocation() }
     }
 
-    private fun ai() {
-        s.knob?.let { title(if (it.aiKey) t.aiReady else t.aiMissing) }
-        body(t.aiWhy)
-        button(t.getKey, quiet = true) { actions.getKey() }
-        page.addView(key)
-        send("ai_key", t.keyOk, t.keyBad) {
-            if (key.text.isBlank()) return@send false
-            actions.sendKey(key.text.toString())
-            key.text.clear()
-            true
+    private fun radio() {
+        val list = s.stations
+        without(list)?.let { return body(it) }
+        if (list == null) return
+        if (s.knob?.wifi == false) body(t.radioNeedsWifi, BRIGHT)
+        if (!editing) {
+            body(t.radioHow)
+            list.forEachIndexed { i, station ->
+                val on = i == s.playing
+                choice(station.name + if (station.detail.isEmpty()) "" else "  " + station.detail, if (on) t.stop else t.play, lit = on) {
+                    actions.play(if (on) -1 else i)
+                }
+            }
+            button(t.editStations, quiet = true) { again { editing = true } }
+            return
         }
-        body(t.keyStored, DIM)
+        list.forEachIndexed { i, station ->
+            page.addView(LinearLayout(c).apply {
+                minimumHeight = dp(52)
+                gravity = Gravity.CENTER_VERTICAL
+                addView(text(station.name, 16f, MAIN), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                if (i > 0) addView(small("[↑]", t.moveUp + ", " + station.name) {
+                    actions.stations(list.toMutableList().apply { add(i - 1, removeAt(i)) })
+                })
+                // An empty list would bring back the original ones.
+                if (list.size > 1) addView(small("[X]", t.remove + ", " + station.name) { actions.stations(list - station) })
+            }, wide(0))
+        }
+        if (list.size < Station.MAX) {
+            title(t.addStation)
+            body(t.stationRules)
+            page.addView(stationName)
+            page.addView(stationUrl)
+            if (badStation) body(t.stationBad, BRIGHT)
+            button(t.add) {
+                val new = Station(stationName.text.toString().trim(), "", stationUrl.text.toString().trim())
+                badStation = new.name.isEmpty() || !Station.canPlay(new.url)
+                if (badStation) return@button actions.changed()
+                stationName.text.clear()
+                stationUrl.text.clear()
+                actions.stations(list + new)
+            }
+        }
+        if (s.results["stations"] == false) body(t.stationsRefused, BRIGHT)
+        twice("stations", t.originalStations, t.originalSure) { actions.stations(emptyList()) }
+        button(t.done) { again { editing = false; badStation = false } }
+    }
+
+    private fun ai() {
+        val k = s.knob
+        if (k?.aiKey == true && !newKey) {
+            title(t.aiReadyLong)
+            body(if (k.wifi) t.aiHow else t.aiNeedsWifi)
+            if (s.results["ai_key"] == true) body(t.keyOk)
+            button(t.changeKey, quiet = true) { again { newKey = true } }
+        } else if (!ready || k == null) {
+            body(t.connectFirst)
+        } else {
+            title(if (k.aiKey) t.changeKey else t.aiMissing)
+            body(t.aiWhy)
+            button(t.getKey, quiet = true) { actions.getKey() }
+            page.addView(key)
+            send("ai_key", t.keyOk, t.keyBad) {
+                if (key.text.isBlank()) return@send false
+                actions.sendKey(key.text.toString())
+                key.text.clear()
+                true
+            }
+            body(t.keyStored, DIM)
+            if (k.aiKey) button(t.cancel, quiet = true) { again { newKey = false } }
+        }
+        title(t.history)
+        toggle(t.keepChats, s.keepChats) { actions.keepChats(!s.keepChats) }
+        body(t.historyWhy, DIM)
+        if (s.chats.isEmpty()) return body(t.noChats)
+        val dates = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        for (chat in s.chats.take(chatsShown)) {
+            if (chat.time > 0) page.addView(text(dates.format(Date(chat.time * 1000)), 13f, DIM), wide(18))
+            page.addView(text("> " + chat.question, 15f, BRIGHT).apply { setTextIsSelectable(true) }, wide(if (chat.time > 0) 4 else 18))
+            page.addView(text(chat.answer, 15f, MAIN).apply { setLineSpacing(0f, 1.25f); setTextIsSelectable(true) }, wide(4, 8))
+        }
+        if (s.chats.size > chatsShown) button(t.older, quiet = true) { again { chatsShown += CHATS } }
+        twice("chats", t.deleteChats, t.deleteSure) { actions.deleteChats() }
     }
 
     // Pieces
@@ -273,6 +516,68 @@ class Screen(private val c: Context, private val actions: Actions) {
         setOnClickListener { tap() }
     }, wide(0))
 
+    /** A row with a value that a tap changes. */
+    private fun choice(name: String, value: String, lit: Boolean = false, tap: () -> Unit) = page.addView(LinearLayout(c).apply {
+        minimumHeight = dp(52)
+        gravity = Gravity.CENTER_VERTICAL
+        addView(text(name, 16f, if (lit) BRIGHT else MAIN), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(text("[$value]", 16f, BRIGHT))
+        background = RippleDrawable(ColorStateList.valueOf(FAINT), null, box(Color.WHITE, Color.WHITE))
+        contentDescription = "$name, $value"
+        setOnClickListener { tap() }
+    }, wide(0))
+
+    private fun small(face: String, name: String, tap: () -> Unit) = text(face, 18f, BRIGHT).apply {
+        gravity = Gravity.CENTER
+        minWidth = dp(52)
+        minHeight = dp(52)
+        contentDescription = name
+        background = RippleDrawable(ColorStateList.valueOf(FAINT), null, box(Color.WHITE, Color.WHITE))
+        setOnClickListener { tap() }
+    }
+
+    /** It is sent when the finger is lifted, not at every step. */
+    private fun slider(name: String, value: Int, min: Int, max: Int, say: (Int) -> String, set: (Int) -> Unit) {
+        val shown = text(say(value), 16f, BRIGHT)
+        page.addView(LinearLayout(c).apply {
+            addView(text(name, 16f, MAIN), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(shown)
+        }, wide(10))
+        page.addView(SeekBar(c).apply {
+            this.max = max - min
+            progress = value - min
+            progressTintList = ColorStateList.valueOf(MAIN)
+            progressBackgroundTintList = ColorStateList.valueOf(DIM)
+            thumbTintList = ColorStateList.valueOf(BRIGHT)
+            contentDescription = name
+            minimumHeight = dp(48)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                private var dragging = false
+                override fun onStartTrackingTouch(b: SeekBar) { dragging = true }
+                override fun onProgressChanged(b: SeekBar, p: Int, byUser: Boolean) {
+                    shown.text = say(p + min)
+                    if (byUser && !dragging) set(p + min) // keys and screen readers
+                }
+
+                override fun onStopTrackingTouch(b: SeekBar) {
+                    dragging = false
+                    set(b.progress + min)
+                }
+            })
+        }, wide(0, 4))
+    }
+
+    /** For what cannot be undone: the first tap asks. */
+    private fun twice(id: String, name: String, ask: String, go: () -> Unit) = button(if (sure == id) ask else name, quiet = sure != id) {
+        if (sure == id) {
+            sure = null
+            go()
+        } else {
+            sure = id
+        }
+        actions.changed()
+    }
+
     private fun button(name: String, quiet: Boolean = false, tap: () -> Unit) = page.addView(Button(c).apply {
         text = name
         textSize = 15f
@@ -310,6 +615,52 @@ class Screen(private val c: Context, private val actions: Actions) {
         setTextColor(color)
     }
 
+    /** Changes the page when a finger moves sideways, and keeps the page still while it is being touched. */
+    private inner class Root(c: Context) : LinearLayout(c) {
+        private val slop = ViewConfiguration.get(c).scaledTouchSlop * 2
+        private var x = 0f
+        private var y = 0f
+        private var free = false // the finger is not on something that moves sideways by itself
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                touching = true
+                x = e.rawX
+                y = e.rawY
+                free = !onSlider(page, e.rawX.toInt(), e.rawY.toInt())
+            }
+            val used = super.dispatchTouchEvent(e)
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                touching = false
+                post { show(s) } // after the click
+            }
+            return used
+        }
+
+        private fun sideways(e: MotionEvent) = free && abs(e.rawX - x) > slop && abs(e.rawX - x) > 2 * abs(e.rawY - y)
+
+        override fun onInterceptTouchEvent(e: MotionEvent) = e.actionMasked == MotionEvent.ACTION_MOVE && sideways(e)
+
+        @SuppressLint("ClickableViewAccessibility") // the tabs do the same with a tap
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_UP && sideways(e) && abs(e.rawX - x) > dp(SWIPE)) {
+                val to = tab + if (e.rawX < x) 1 else -1
+                touching = false
+                if (to in KNOB..AI) go(to)
+            }
+            return true
+        }
+
+        private fun onSlider(v: View, x: Int, y: Int): Boolean = when (v) {
+            is SeekBar, is EditText -> IntArray(2).let { at ->
+                v.getLocationOnScreen(at)
+                x in at[0]..at[0] + v.width && y in at[1]..at[1] + v.height
+            }
+            is android.view.ViewGroup -> (0 until v.childCount).any { onSlider(v.getChildAt(it), x, y) }
+            else -> false
+        }
+    }
+
     private fun column() = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     private fun wide(top: Int, bottom: Int = 0) =
         LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, dp(top), 0, dp(bottom)) }
@@ -324,10 +675,14 @@ class Screen(private val c: Context, private val actions: Actions) {
 
     companion object {
         const val KNOB = 0
-        const val ALERTS = 1
+        const val STATS = 1
         const val HEALTH = 2
         const val WEATHER = 3
-        const val AI = 4
+        const val RADIO = 4
+        const val AI = 5
+        private const val CHATS = 20 // shown at a time
+        private const val BEEP_MS = 15_000L // what the knob beeps
+        private const val SWIPE = 48
         private val MONO = Typeface.MONOSPACE
 
         // The knob's amber theme.

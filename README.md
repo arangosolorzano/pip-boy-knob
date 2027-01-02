@@ -111,7 +111,7 @@ You can also copy the files in [docs/templates](docs/templates) to `/pipboy/conf
 
 **4. Connect the phone.** Install the [Chronos](https://chronos.ke/) app on Android, look for `PIPBOY-KNOB` and type the code shown on the knob.
 
-Knob Manager, an Android app of our own to replace Chronos and to bring the steps without a Google Cloud project, is in [android](android). It has not been tried on a phone yet, so use Chronos for now. See [what it does and how to build it](docs/android-app.md).
+Knob Manager, an Android app of our own to replace Chronos and to bring the steps without a Google Cloud project, is in [android](android). It works on a phone and is in an internal test on Google Play, so for now you have to build it yourself. It also shows and changes the knob's settings, keeps the AI chats, edits the radio stations and finds a lost phone or knob. See [what it does and how to build it](docs/android-app.md).
 
 **5. Show your PC's figures (optional).** On Windows with Python 3, open `pc/Pip-Boy PC.bat` and look at STAT › COMPUTER on the knob. There is nothing to install. To have it always, without a window, open `pc/Start with Windows.bat` once; `Do not start with Windows.bat` undoes it. Both must be on the same local network; the program finds the knob by itself and stops when you close its window. GPU figures need an NVIDIA card, and the CPU temperature is not available yet.
 
@@ -151,7 +151,7 @@ firmware/src/net    Wi-Fi, time, weather, radio, AI and steps
 firmware/src/phone  Bluetooth link with the phone
 firmware/src/ui     interface, themes and fonts
 firmware/tools      setup wizard, remote control, screenshots
-android             Android app, not tried on a phone yet
+android             Android app, Knob Manager
 pc                  Windows programs: the PC's figures, and the sign-in for the steps
 docs                design, hardware notes, configuration templates
 ```

@@ -50,9 +50,9 @@ class PartsTest {
     private fun open() {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
-            for (i in 0..4) {
-                texts(c.get().window.decorView).first { it.text.toString().trim('[', ']') == listOf("KNOB", "ALERTS", "HEALTH", "WEATHER", "AI")[i] }.performClick()
-                assertTrue(texts(c.get().window.decorView).size > 6)
+            for (i in 0..5) {
+                texts(c.get().window.decorView).first { it.text.toString().trim('[', ']') == listOf("KNOB", "STATS", "HEALTH", "WEATHER", "RADIO", "AI")[i] }.performClick()
+                assertTrue(texts(c.get().window.decorView).size > 7)
             }
             c.recreate()
         }

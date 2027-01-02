@@ -18,10 +18,21 @@ data class Forecast(val days: List<Day>) {
     data class Day(val weekday: Int, val icon: Int, val now: Int, val high: Int, val low: Int)
 
     fun message(place: String) = Message(ToKnob.WEATHER).put(1, place)
-        .put(2, days.joinToString(";") { "${it.weekday},${it.icon},${it.now},${it.high},${it.low}" })
+        .put(2, text())
+
+    fun text() = days.joinToString(";") { "${it.weekday},${it.icon},${it.now},${it.high},${it.low}" }
 
     companion object {
         const val SKIES = 9
+
+        fun fromText(text: String): Forecast? {
+            val days = text.split(';').map { day ->
+                val n = day.split(',').map { it.toIntOrNull() ?: return null }
+                if (n.size != 5 || n[0] !in 0..6 || n[1] !in 0 until SKIES) return null
+                Day(n[0], n[1], n[2], n[3], n[4])
+            }
+            return Forecast(days)
+        }
 
         fun url(p: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
             "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min" +

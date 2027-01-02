@@ -30,14 +30,14 @@ object Weather {
         val places = app.getSystemService(LocationManager::class.java) ?: return
         val by = listOf("fused", LocationManager.NETWORK_PROVIDER).firstOrNull { it in places.allProviders } ?: return
         runCatching {
-            if (Build.VERSION.SDK_INT >= 30) places.getCurrentLocation(by, CancellationSignal(), worker) { it?.let { l -> found(app, l) } }
+            if (Build.VERSION.SDK_INT >= 30) places.getCurrentLocation(by, CancellationSignal(), worker) { if (it != null) found(app, it) else Hub.post { noWeather() } }
             else places.getLastKnownLocation(by)?.let { l -> worker.execute { found(app, l) } }
         }
     }
 
     fun refresh(c: Context) {
         val place = Settings(c).place ?: return
-        worker.execute { ask(place) }
+        worker.execute { ask(c.applicationContext, place) }
     }
 
     @Suppress("DEPRECATION") // the new one is only for Android 13 and later, and this is already in the background
@@ -48,10 +48,10 @@ object Weather {
         val a = runCatching { Geocoder(c).getFromLocation(lat, lon, 1) }.getOrNull()?.firstOrNull()
         val place = Place(lat, lon, a?.locality ?: a?.subLocality ?: a?.subAdminArea ?: "")
         Settings(c).place = place
-        ask(place)
+        ask(c, place)
     }
 
-    private fun ask(place: Place) {
+    private fun ask(c: Context, place: Place) {
         val f = runCatching {
             val web = URL(Forecast.url(place)).openConnection() as HttpURLConnection
             web.connectTimeout = 10_000
@@ -62,6 +62,7 @@ object Weather {
                 web.disconnect()
             }
         }.getOrNull()
+        if (f != null) Settings(c).forecast = f
         Hub.post { weather(f, place) }
     }
 }

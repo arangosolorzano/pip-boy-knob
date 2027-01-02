@@ -3,6 +3,7 @@ package app.knobmanager
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
@@ -16,10 +17,14 @@ import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings as System
 import android.view.View
 import android.view.WindowManager
 import app.knobmanager.core.Message
+import app.knobmanager.core.Quiet
+import app.knobmanager.core.Station
 import app.knobmanager.core.ToKnob
 import java.util.regex.Pattern
 
@@ -27,6 +32,8 @@ import java.util.regex.Pattern
 class MainActivity : Activity() {
     private lateinit var settings: Settings
     private lateinit var screen: Screen
+    private var firstTime = false
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -34,6 +41,7 @@ class MainActivity : Activity() {
         screen = Screen(this, actions)
         screen.tab = state?.getInt("tab") ?: if (intent.action in HEALTH_WHY) Screen.HEALTH else Screen.KNOB
         setContentView(screen.root)
+        firstTime = state == null && settings.knob == null && intent.action !in HEALTH_WHY
     }
 
     override fun onSaveInstanceState(state: Bundle) {
@@ -46,20 +54,34 @@ class MainActivity : Activity() {
         Hub.onChange = ::show
         KnobService.start(this)
         HealthReader.refresh(this)
+        settings.forecast?.let { f -> settings.place?.let { p -> Hub.remember(f, p) } }
         Weather.locate(this)
         show()
+        main.post(poll)
+        if (firstTime) {
+            firstTime = false
+            actions.pair()
+        }
+    }
+
+    // While somebody is looking, the figures of the knob are kept up to date.
+    private val poll = object : Runnable {
+        override fun run() {
+            if (screen.tab == Screen.KNOB || screen.tab == Screen.STATS) Hub.ask()
+            main.postDelayed(this, POLL_MS)
+        }
     }
 
     override fun onPause() {
+        main.removeCallbacks(poll)
         Hub.onChange = null
         super.onPause()
     }
 
     private fun show() {
-        // Keys and passwords are typed on two pages: no screenshots of them.
-        val secret = screen.tab == Screen.KNOB || screen.tab == Screen.AI
-        window.setFlags(if (secret) WindowManager.LayoutParams.FLAG_SECURE else 0, WindowManager.LayoutParams.FLAG_SECURE)
         screen.show(now())
+        // No screenshots while a key or a password can be typed.
+        window.setFlags(if (screen.secret) WindowManager.LayoutParams.FLAG_SECURE else 0, WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     private fun now() = Screen.State(
@@ -78,10 +100,52 @@ class MainActivity : Activity() {
         location = Weather.allowed(this),
         place = Hub.place ?: settings.place,
         forecast = Hub.forecast,
+        weatherFailed = Hub.weatherFailed,
+        state = Hub.knobState,
+        stations = Hub.stations,
+        playing = Hub.playing,
+        update = Hub.update,
+        ringing = Ringer.ringing,
+        keepChats = settings.keepChats,
+        chats = Chats.of(this).chats,
     )
 
     private val actions = object : Screen.Actions {
-        override fun tabChanged() = show()
+        override fun changed() {
+            show()
+            if (screen.tab == Screen.KNOB || screen.tab == Screen.STATS) Hub.ask()
+        }
+
+        override fun brightness(v: Int) = Hub.set("brightness", "$v") { copy(brightness = v) }
+        override fun crt(v: Int) = Hub.set("crt", "$v") { copy(crt = v) }
+        override fun theme(amber: Boolean) = Hub.set("theme", if (amber) "1" else "0") { copy(amber = amber) }
+        override fun lights(v: Int) = Hub.set("lights", "$v") { copy(lights = v) }
+        override fun language(v: Int) = Hub.set("language", "$v") { copy(language = v) }
+        override fun quiet(q: Quiet) = Hub.set("quiet", q.text()) { copy(quiet = q) }
+        override fun pickQuiet(start: Boolean) {
+            val q = Hub.knobState?.quiet ?: return
+            val at = if (start) q.from else q.to
+            TimePickerDialog(this@MainActivity, { _, h, m ->
+                quiet(if (start) q.copy(from = h * 60 + m) else q.copy(to = h * 60 + m))
+            }, at / 60, at % 60, true).show()
+        }
+
+        override fun findKnob(on: Boolean) = Hub.set("find", if (on) "1" else "0")
+        override fun restart() = Hub.set("restart", "1")
+        override fun update(install: Boolean) = Hub.set("update", if (install) "install" else "check")
+        override fun stations(list: List<Station>) = Hub.setStations(list)
+        override fun play(station: Int) = Hub.set("play", "$station")
+        override fun stopRinging() = Ringer.ring(this@MainActivity, false)
+        override fun keepChats(on: Boolean) {
+            settings.keepChats = on
+            show()
+        }
+
+        override fun deleteChats() {
+            Chats.of(this@MainActivity).clear()
+            show()
+        }
+
         override fun allowBluetooth() {
             if (Build.VERSION.SDK_INT < 31) return
             val wanted = mutableListOf(Manifest.permission.BLUETOOTH_CONNECT)
@@ -89,15 +153,15 @@ class MainActivity : Activity() {
             requestPermissions(wanted.toTypedArray(), ASK)
         }
 
-        override fun pair() = findKnob()
+        override fun pair() = this@MainActivity.findKnob()
         override fun forget() {
             settings.knob = null
             KnobService.stop(this@MainActivity)
             show()
         }
 
-        override fun sendWifi(name: String, password: String) = setting("wifi", "$name\n$password")
-        override fun sendKey(key: String) = setting("ai_key", key.trim())
+        override fun sendWifi(name: String, password: String) = Hub.set("wifi", "$name\n$password")
+        override fun sendKey(key: String) = Hub.set("ai_key", key.trim())
         override fun allowNotices() {
             val me = ComponentName(this@MainActivity, Notices::class.java).flattenToString()
             val one = Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS") // Android 11
@@ -131,16 +195,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun setting(name: String, value: String) {
-        Hub.results.remove(name)
-        Hub.send(Message(ToKnob.SETTING).put(1, name).put(2, value))
-    }
-
     private fun open(i: Intent) = runCatching { startActivity(i) }.isSuccess
 
     override fun onRequestPermissionsResult(code: Int, asked: Array<out String>, answers: IntArray) {
         super.onRequestPermissionsResult(code, asked, answers)
-        if (Manifest.permission.BLUETOOTH_CONNECT in asked && KnobService.allowed(this)) findKnob()
+        if (Manifest.permission.BLUETOOTH_CONNECT in asked && KnobService.allowed(this)) {
+            if (settings.knob == null) findKnob() else KnobService.start(this)
+        }
         HealthReader.refresh(this)
         Weather.locate(this)
         show()
@@ -198,6 +259,7 @@ class MainActivity : Activity() {
         const val NAME = "PIPBOY-KNOB"
         const val ASK = 1
         const val FIND = 2
+        const val POLL_MS = 5_000L
         // Health Connect opens the app with these to explain what the data is for.
         val HEALTH_WHY = setOf("android.intent.action.VIEW_PERMISSION_USAGE", "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE")
     }

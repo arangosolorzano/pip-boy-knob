@@ -18,8 +18,10 @@
 #include "net/ai_talk.h"
 #include "net/radio_player.h"
 #include "net/steps_client.h"
+#include "net/update_client.h"
 #include "net/weather_client.h"
 #include "net/wifi_manager.h"
+#include "phone/app_control.h"
 #include "phone/chronos_link.h"
 #include "ui/ai_view.h"
 #include "ui/alerts_view.h"
@@ -73,6 +75,16 @@ void on_sys_tap(SysRow row) {
     if (row == SYS_BLUETOOTH) pc_view_ask();
     if (row == SYS_WIFI) wifi_view_show();
     if (row == SYS_AI) ai_view_setup_show();
+    if (row == SYS_FIND) {
+        static uint32_t since = 0;  // the phone stops by itself after 30 s; another tap stops it before
+        const bool ring = !since || millis() - since > 30000;
+        if (!phone_app_connected()) return shell_toast(tr(Txt::FindPhone), tr(Txt::NeedsApp), 3000);
+        since = ring ? millis() : 0;
+        haptics_tick();
+        phone_app_find(ring);
+        if (ring) shell_toast(tr(Txt::FindPhone), tr(Txt::PhoneRings), 4000);
+        else shell_hide_toast();
+    }
 }
 
 // Shows each step of the sound tests on screen.
@@ -86,6 +98,7 @@ void show_audio_state(lv_timer_t*) {
         case AudioState::Recording: shell_toast(tr(Txt::Recording), tr(Txt::SpeakNow), 3200); break;
         case AudioState::Playing: shell_toast(tr(Txt::Listen), tr(Txt::YourVoice), 3500); break;
         case AudioState::Failed: shell_toast(tr(Txt::Failure), tr(Txt::SoundFailed), 4000); break;
+        case AudioState::Finding: shell_toast(tr(Txt::HereIAm), tr(Txt::HereHint), 15000); break;
         case AudioState::Idle: break;
     }
 }
@@ -125,11 +138,13 @@ void setup() {
     pc_view_begin();
     reset_view_begin();
     wifi_view_begin();
+    app_control_begin();
     chronos_begin("PIPBOY-KNOB");
     if (!audio_begin()) Serial.println("PIPBOY audio task FAILED");
     radio_begin();  // after the audio, which owns the output
     ai_talk_begin();
     steps_client_begin();
+    update_begin();
     shell_set_sys_tap_cb(on_sys_tap);
     shell_set_status_tap_cb(pc_view_ask);
     lv_timer_create(show_audio_state, 100, nullptr);
@@ -143,6 +158,12 @@ void loop() {
     static uint32_t last_ms = 0;
     static uint32_t last_frames = 0;
     const uint32_t now = millis();
+    // An update that does not get here, drawing and for half a minute, is undone at the next start.
+    static bool kept = false;
+    if (!kept && now > 30000 && display_frame_count() > 30) {
+        kept = true;
+        update_keep_this();
+    }
     if (now - last_ms >= kLogPeriodMs && !debug_remote_busy()) {
         const uint32_t frames = display_frame_count();
         const uint32_t fps = (frames - last_frames) * 1000 / (now - last_ms);

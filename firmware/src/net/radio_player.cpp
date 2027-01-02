@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <HTTPClient.h>
+#include <Preferences.h>
 #include <esp_heap_caps.h>
 #include <micro_mp3/mp3_decoder.h>
 
@@ -27,9 +28,11 @@ constexpr uint32_t kStack = 12 * 1024;
 std::atomic<int> g_wanted{-1}, g_volume{kRadioDefaultVolume};
 std::atomic<RadioState> g_state{RadioState::Off};
 TaskHandle_t g_task = nullptr;
-std::mutex g_mutex;  // protects the two below
+std::mutex g_mutex;  // protects the three below
+std::vector<RadioStation> g_stations;
 std::string g_title;
 bool g_title_new = false;
+std::atomic<uint32_t> g_stations_changes{0};
 
 void set_title(const std::string& t) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -66,7 +69,8 @@ void stream(int station, uint8_t* memory, int16_t* pcm, uint8_t* chunk) {
     http.setUserAgent("PipBoyKnob");
     const char* wanted[] = {"icy-metaint"};
     http.collectHeaders(wanted, 1);
-    if (!http.begin(kStations[station].url)) return;
+    const std::vector<RadioStation> list = radio_stations();
+    if (station >= static_cast<int>(list.size()) || !http.begin(list[station].url.c_str())) return;
     http.addHeader("Icy-MetaData", "1");
     const int status = http.GET();
     Serial.printf("[radio] station=%d http=%d metaint=%s\n", station, status, http.header("icy-metaint").c_str());
@@ -170,15 +174,50 @@ void want(int station) {
 
 // Its stack goes to PSRAM, like the weather's: this task never writes to flash.
 void radio_begin() {
+    Preferences p;
+    std::string saved;
+    if (p.begin("radio", true)) {
+        saved = p.getString("list", "").c_str();
+        p.end();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_stations = parse_stations(saved);
+        if (g_stations.empty()) g_stations = default_stations();
+    }
+    ++g_stations_changes;
     if (xTaskCreatePinnedToCoreWithCaps(radio_task, "radio", kStack, nullptr, 3, &g_task, 0, MALLOC_CAP_SPIRAM) != pdPASS) {
         Serial.println("[radio] task FAILED");
     }
 }
 
 void radio_play(int station) {
-    if (station >= 0 && station < kStationCount) want(station);
+    if (station >= 0 && station < static_cast<int>(radio_stations().size())) want(station);
 }
 void radio_stop() { want(-1); }
+std::vector<RadioStation> radio_stations() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_stations;
+}
+bool radio_set_stations(const std::string& text) {
+    std::vector<RadioStation> list = parse_stations(text);
+    if (list.empty() && !text.empty()) return false;
+    radio_stop();
+    const std::string saved = stations_text(list);
+    Preferences p;
+    if (!p.begin("radio", false)) return false;
+    const bool ok = list.empty() ? !p.isKey("list") || p.remove("list") : p.putString("list", saved.c_str()) == saved.size();
+    p.end();
+    if (!ok) return false;
+    if (list.empty()) list = default_stations();
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_stations = std::move(list);
+    }
+    ++g_stations_changes;
+    return true;
+}
+uint32_t radio_stations_changes() { return g_stations_changes; }
 int radio_station() { return g_wanted; }
 RadioState radio_state() { return g_wanted < 0 ? RadioState::Off : g_state.load(); }
 void radio_set_volume(int volume) { g_volume = std::max(0, std::min(kRadioMaxVolume, volume)); }

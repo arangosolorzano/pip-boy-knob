@@ -3,15 +3,18 @@
 
 #include "gesture.h"
 #include "i18n.h"
+#include "ui_prefs.h"
 
 // Pip-Boy shell: arc tabs, subtabs, central list, status arc and quick panel.
 // All these functions touch LVGL: only from the UI task (or before display_start_ui_task()).
 
 enum ShellTab { TAB_STAT, TAB_HEALTH, TAB_WEATHER, TAB_ALERTS, TAB_MAP, TAB_RADIO, TAB_AI, TAB_COUNT };
 // STAT > SYSTEM rows, in display order.
-enum SysRow { SYS_DISPLAY, SYS_KNOB, SYS_HAPTICS, SYS_SD, SYS_WIFI, SYS_BLUETOOTH, SYS_AI, SYS_MIC, SYS_AUDIO, SYS_LIGHTS, SYS_COMPUTER };
+enum SysRow { SYS_DISPLAY, SYS_KNOB, SYS_HAPTICS, SYS_SD, SYS_WIFI, SYS_BLUETOOTH, SYS_AI, SYS_MIC, SYS_AUDIO, SYS_LIGHTS, SYS_COMPUTER, SYS_FIND };
 
 void shell_begin();  // builds the UI and hooks into gestures and knob
+UiPrefs shell_prefs();                        // what the quick panel shows
+void shell_set_prefs(const UiPrefs& p);       // applies and stores it
 void shell_set_language(Lang l);  // changes the language and repaints the shell texts
 
 // Bottom arc text; right may be "" (not shown).

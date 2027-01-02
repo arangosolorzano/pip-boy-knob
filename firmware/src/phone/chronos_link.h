@@ -50,6 +50,7 @@ struct PhoneHealth {
 bool chronos_take_health(PhoneHealth& out);  // only from our app
 bool chronos_take_call_over();               // the call shown last is no longer ringing
 bool phone_app_connected();                  // our app, not Chronos
+void phone_app_find(bool ring);               // makes the phone ring, or stop
 void phone_app_test(const uint8_t* data, size_t len);  // a piece of a message, as if it came from the app
 
 // Phone controls. They do not block: the phone task sends them.

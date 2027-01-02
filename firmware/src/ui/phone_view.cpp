@@ -6,6 +6,7 @@
 
 #include "alerts_view.h"
 #include "hal/haptics.h"
+#include "phone/app_control.h"
 #include "phone/chronos_link.h"
 #include "phone_text.h"
 #include "shell.h"
@@ -78,7 +79,7 @@ void poll_cb(lv_timer_t*) {
     const bool connected = chronos_connected();
     if (connected != was_connected) {
         was_connected = connected;
-        shell_toast(tr(Txt::Phone), tr(connected ? Txt::Connected : Txt::Disconnected), 2500);
+        if (!quiet_hours_now()) shell_toast(tr(Txt::Phone), tr(connected ? Txt::Connected : Txt::Disconnected), 2500);
     }
     static bool code_shown = false;
     uint32_t code = 0;
@@ -101,9 +102,11 @@ void poll_cb(lv_timer_t*) {
     PhoneAlert alert;
     if (chronos_take_alert(alert)) {
         alerts_view_add(alert);
-        haptics_alert();
-        ringing_ms = alert.call ? millis() : 0;
-        shell_toast(alert.call ? tr(Txt::Call) : alert.app.c_str(), alert.text.c_str(), alert.call ? 15000 : 5000);
+        if (alert.call || !quiet_hours_now()) {
+            haptics_alert();
+            ringing_ms = alert.call ? millis() : 0;
+            shell_toast(alert.call ? tr(Txt::Call) : alert.app.c_str(), alert.text.c_str(), alert.call ? 15000 : 5000);
+        }
     }
     // The latest data is kept to write it again if the language changes.
     static PhoneMusic music;

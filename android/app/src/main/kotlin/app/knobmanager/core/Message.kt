@@ -7,7 +7,7 @@ object Link {
     const val SERVICE = "50697042-6f79-4b6e-6f62-000000000001"
     const val RX = "50697042-6f79-4b6e-6f62-000000000002" // the phone writes here
     const val TX = "50697042-6f79-4b6e-6f62-000000000003" // the knob answers here
-    const val PROTOCOL = 1
+    const val PROTOCOL = 2
     const val MAX_MESSAGE = 4096
     const val MORE = 0x80
 }
@@ -23,6 +23,8 @@ object ToKnob {
     const val PLACE = 8
     const val HEALTH = 9
     const val SETTING = 10
+    const val ASK = 11
+    const val CHAT_KEPT = 12
 }
 
 object FromKnob {
@@ -30,6 +32,11 @@ object FromKnob {
     const val KEY = 2
     const val VOLUME = 3
     const val RESULT = 4
+    const val FIND = 5
+    const val STATE = 6
+    const val STATIONS = 7
+    const val CHAT = 8
+    const val UPDATE = 9
 }
 
 class Message(val type: Int, private val fields: List<Pair<Int, ByteArray>> = emptyList()) {

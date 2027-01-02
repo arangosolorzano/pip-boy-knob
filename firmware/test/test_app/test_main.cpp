@@ -97,6 +97,19 @@ void test_time_zone() {
     TEST_ASSERT_EQUAL_STRING("<+0000>-00:00", app_time_zone(0).c_str());
 }
 
+void test_pieces_without_copies() {
+    AppMessage m(KNOB_CHAT);
+    m.reserve(4200);
+    m.put(3, std::string(300, 'q')).put(4, "answer");
+    const auto expected = m.pieces(100);
+    std::vector<std::string> got;
+    m.each_piece(100, [&](const uint8_t* d, size_t n) { got.emplace_back(reinterpret_cast<const char*>(d), n); return true; });
+    TEST_ASSERT_TRUE(expected == got);
+    int calls = 0;
+    TEST_ASSERT_FALSE(m.each_piece(100, [&](const uint8_t*, size_t) { return ++calls < 2; }));  // the link broke: stop
+    TEST_ASSERT_EQUAL(2, calls);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_bytes_of_a_message);
@@ -108,5 +121,6 @@ int main() {
     RUN_TEST(test_weather);
     RUN_TEST(test_steps_and_health);
     RUN_TEST(test_time_zone);
+    RUN_TEST(test_pieces_without_copies);
     return UNITY_END();
 }

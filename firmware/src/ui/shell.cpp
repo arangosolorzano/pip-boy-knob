@@ -336,7 +336,7 @@ void build_example_pages() {
     add_list(TAB_STAT, Txt::Sys,
              {{Txt::SysDisplay, "OK"}, {Txt::SysKnob, "OK"}, {Txt::SysHaptics, "OK"}, {Txt::SysSd, "-"},
               {Txt::SysWifi, "-"}, {Txt::SysBluetooth, "-"}, {Txt::TabAi, "-"}, {Txt::SysMic, "OK"},
-              {Txt::SysAudio, "OK"}, {Txt::SysLights, "-"}, {Txt::Computer, "NO"}});
+              {Txt::SysAudio, "OK"}, {Txt::SysLights, "-"}, {Txt::Computer, "NO"}, {Txt::FindPhone, ">"}});
 }
 
 void apply_event(NavEvent ev) {
@@ -355,7 +355,7 @@ void apply_event(NavEvent ev) {
             break;
         case NavEvent::PanelClosed:
             lv_obj_set_hidden(g_panel, true);
-            ui_prefs_save({theme_current(), g_brightness, g_crt, leds_mode(), language()});
+            ui_prefs_save(shell_prefs());
             break;
         case NavEvent::None: break;
     }
@@ -455,6 +455,18 @@ void shell_toast(const char* title, const char* body, uint32_t ms) {
     lv_timer_set_period(g_toast_timer, ms);
     lv_timer_reset(g_toast_timer);
     lv_timer_resume(g_toast_timer);
+}
+
+UiPrefs shell_prefs() { return {theme_current(), g_brightness, g_crt, leds_mode(), language()}; }
+
+void shell_set_prefs(const UiPrefs& p) {
+    if (p.theme != theme_current()) toggle_theme();
+    set_brightness(step_value(p.brightness, 0, 1, kBrightnessMin, 100));
+    set_crt(step_value(p.crt, 0, 1, 0, kCrtMax));
+    leds_set_mode(p.lights);
+    if (p.lang != language()) shell_set_language(p.lang);
+    refresh_panel();
+    ui_prefs_save(shell_prefs());
 }
 
 void shell_set_language(Lang l) {

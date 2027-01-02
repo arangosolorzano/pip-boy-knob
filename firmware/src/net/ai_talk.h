@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 
+#include "app_link.h"
 #include "gemini_live.h"
 
 // Conversation by voice with an AI, straight over Wi-Fi: the microphone goes up, the answer comes back spoken and in
@@ -16,6 +17,10 @@ AiError ai_talk_error();  // why the last conversation ended; None if it ended n
 void ai_talk_text(std::string& heard, std::string& said);  // of the current exchange, ready for our fonts
 uint32_t ai_talk_exchange();  // changes when a new exchange replaces the texts
 void ai_talk_sample();        // puts a long made-up exchange on screen, to test it without talking
+// Finished exchanges, waiting in memory for the phone to store them.
+uint32_t ai_talk_next_chat();                       // 0 if there is none
+bool ai_talk_chat(uint32_t id, AppMessage& out);    // fills it in; false if it is no longer there
+void ai_talk_chat_kept(uint32_t id);                // the phone has it
 int ai_talk_progress();  // how much of the answer has been played, in %
 
 // The key lives in NVS, unencrypted, like the Wi-Fi passwords. Not from a task with its stack in PSRAM.

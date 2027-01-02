@@ -25,11 +25,14 @@ constexpr int kMicSettleFrames = kMicRate / 3;  // the PDM microphone takes time
 // 500 and 1600 sounded clear but quiet on headphones: now x4.
 constexpr int kBeepAmplitude = 2000;   // ~6 % of full scale
 constexpr int kPlaybackPeak = 6400;    // ~20 %
+constexpr int kFindAmplitude = 6400;   // it must be heard from another room, and headphones may be on
+constexpr uint32_t kFindMs = 15000;
 constexpr int kMaxMicGain = 16;
 
-enum Job : uint32_t { JOB_BEEPS = 1, JOB_MIC = 2 };
+enum Job : uint32_t { JOB_BEEPS = 1, JOB_MIC = 2, JOB_FIND = 4 };
 
 TaskHandle_t g_task = nullptr;
+std::atomic<bool> g_finding{false};
 std::atomic<AudioState> g_state{AudioState::Idle};
 i2s_chan_handle_t g_tx = nullptr;
 SemaphoreHandle_t g_output = nullptr;  // taken while the output is open
@@ -75,9 +78,10 @@ void close_output() {
 }
 
 // Writes n stereo frames; sample(i) gives sample i.
+int16_t g_block[256 * 2];  // one for every sound: inside play() there would be a copy for each
 template <typename Fn>
 void play(int n, Fn sample) {
-    static int16_t buf[256 * 2];
+    int16_t* const buf = g_block;
     for (int i = 0; i < n;) {
         int k = 0;
         for (; k < 256 && i < n; ++k, ++i) buf[k * 2] = buf[k * 2 + 1] = sample(i);
@@ -109,6 +113,20 @@ bool run_beeps() {
     beep();
     beep();
     silence(200);
+    close_output();
+    return true;
+}
+
+bool run_find() {
+    g_finding = true;
+    if (!open_output()) return false;
+    g_state = AudioState::Finding;
+    start_sound();
+    constexpr int kTone = kOutRate / 8;
+    for (const uint32_t t0 = millis(); g_finding && millis() - t0 < kFindMs;) {
+        for (const int hz : {880, 1320, 880, 1320}) play(kTone, [hz](int i) { return tone_sample(i, kTone, kOutRate, hz, kFindAmplitude); });
+        silence(400);
+    }
     close_output();
     return true;
 }
@@ -250,6 +268,7 @@ void audio_task(void*) {
         xTaskNotifyWait(0, UINT32_MAX, &jobs, portMAX_DELAY);
         bool ok = true;
         if (jobs & JOB_BEEPS) ok = run_beeps();
+        if (jobs & JOB_FIND) ok = run_find() && ok;
         if (jobs & JOB_MIC) ok = run_mic() && ok;
         g_state = ok ? AudioState::Idle : AudioState::Failed;
         Serial.printf("[audio] test %s\n", ok ? "done" : "FAILED");
@@ -286,5 +305,7 @@ bool audio_begin() {
     return xTaskCreatePinnedToCore(audio_task, "audio", 4096, nullptr, 3, &g_task, 0) == pdPASS;
 }
 void audio_test_beeps() { request(JOB_BEEPS); }
+void audio_find() { request(JOB_FIND); }
+void audio_find_stop() { g_finding = false; }
 void audio_test_mic() { request(JOB_MIC); }
 AudioState audio_state() { return g_state; }

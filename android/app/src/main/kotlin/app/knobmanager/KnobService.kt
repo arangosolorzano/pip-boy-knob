@@ -34,6 +34,10 @@ class KnobService : Service() {
         val filter = IntentFilter(Intent.ACTION_TIME_CHANGED)
         filter.addAction(Intent.ACTION_TIMEZONE_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(clock, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(clock, filter)
+        Hub.onFind = { on -> Ringer.ring(this, on) }
+        // With the history off, it is thrown away here and the knob forgets it too.
+        Hub.onChat = { chat -> !Settings(this).keepChats || Chats.of(this).add(chat) }
+        Settings(this).let { s -> s.forecast?.let { f -> s.place?.let { p -> Hub.remember(f, p) } } }
         Hub.onVolume = { steps ->
             val audio = getSystemService(AudioManager::class.java)
             repeat(kotlin.math.abs(steps)) {
@@ -46,6 +50,7 @@ class KnobService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP_RINGING) Ringer.ring(this, false)
         val shown = runCatching { showNotice() }.isSuccess
         val knob = Settings(this).knob
         if (!shown || knob == null || !allowed(this)) {
@@ -67,6 +72,9 @@ class KnobService : Service() {
         main.removeCallbacks(refresh)
         Hub.link?.close()
         Hub.link = null
+        Hub.onFind = null
+        Hub.onChat = null
+        if (Ringer.ringing) Ringer.ring(this, false)
         super.onDestroy()
     }
 
@@ -74,6 +82,7 @@ class KnobService : Service() {
         if (state == KnobLink.State.READY) {
             Hub.send(Message(ToKnob.HELLO).put(1, Link.PROTOCOL.toLong()))
             sendTime()
+            Hub.ask("stations")
             Hub.place?.let { Hub.send(it.message()) }
             Hub.forecast?.let { f -> Hub.send(f.message(Hub.place?.name ?: "")) }
             Hub.health?.let { Hub.send(it.message()) }
@@ -119,6 +128,7 @@ class KnobService : Service() {
     }
 
     companion object {
+        const val STOP_RINGING = "stop_ringing"
         private const val CHANNEL = "link"
         private const val REFRESH_MS = 15 * 60_000L
 

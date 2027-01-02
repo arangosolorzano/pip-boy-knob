@@ -36,12 +36,18 @@ enum class Lang { En, Es, Count };
     X(SysSd, "SD CARD", "TARJETA SD") X(SysWifi, "WI-FI", "WI-FI") X(SysBluetooth, "BLUETOOTH", "BLUETOOTH") \
     X(SysMic, "MICROPHONE", "MICRÓFONO") X(SysAudio, "AUDIO", "AUDIO") X(SysLights, "RGB LIGHTS", "LUCES RGB") \
     X(Computer, "COMPUTER", "EQUIPO") \
+    X(FindPhone, "FIND PHONE", "BUSCAR MÓVIL") X(PhoneRings, "Your phone is ringing", "Tu móvil está sonando") \
+    X(NeedsApp, "Connect the Knob Manager app", "Conecta la app Knob Manager") \
+    X(HereIAm, "HERE I AM", "ESTOY AQUÍ") X(HereHint, "Your phone is looking for me", "Tu móvil me está buscando") \
+    X(Restarting, "RESTARTING", "REINICIANDO") X(Updating, "UPDATING", "ACTUALIZANDO") \
+    X(UpdateGetting, "Downloading", "Descargando") X(UpdateWriting, "Installing", "Instalando") \
+    X(UpdateFailed, "Nothing was changed", "No se cambió nada") \
     X(NoComputer, "NO COMPUTER DATA", "SIN DATOS DEL PC") \
     X(NoComputerHint, "Open Pip-Boy PC on your computer", "Abre Pip-Boy PC en tu equipo") \
     X(NetDown, "DOWN", "BAJA") X(NetUp, "UP", "SUBE") \
     /* RADIO */ \
     X(TapStation, "TAP = PLAY / STOP", "TOCA = OÍR / PARAR") X(Tuning, "TUNING", "SINTONIZANDO") \
-    X(NoWifi, "NO WI-FI", "SIN WI-FI") \
+    X(NoWifi, "NO WI-FI", "SIN WI-FI") X(MoreStations, "TAP = MORE %d/%d", "TOCA = MÁS %d/%d") \
     /* Steps from Google Health */ \
     X(StepsSetUp, "Set up from a PC: see the README", "Se configura desde un PC: mira el README") \
     X(StepsAsk, "Asking Google Health", "Consultando Google Health") X(SignIn, "SIGN IN", "ENTRAR") \
@@ -49,7 +55,7 @@ enum class Lang { En, Es, Count };
     /* Health from our Android app */ \
     X(Body, "BODY", "CUERPO") X(Distance, "DISTANCE", "DISTANCIA") X(Energy, "ENERGY", "ENERGÍA") \
     X(Heart, "HEART", "PULSO") X(Sleep, "SLEEP", "SUEÑO") \
-    X(BodyHint, "From the Pip-Boy app on your phone", "Desde la app Pip-Boy de tu móvil") \
+    X(BodyHint, "From the app on your phone", "Desde la app de tu móvil") \
     X(StepsPhone, "They come from your phone", "Llegan desde tu móvil") \
     /* AI by voice */ \
     X(TabAi, "AI", "IA") X(Voice, "VOICE", "VOZ") X(TapTalk, "TAP TO TALK", "TOCA PARA HABLAR") \
